@@ -1,0 +1,58 @@
+---
+import BaseLayout from '../../layouts/BaseLayout.astro';
+import Navigation from '../../components/Navigation.astro';
+import Quiz from '../../components/Quiz';
+import Flashcard from '../../components/Flashcard';
+import { getCollection } from 'astro:content';
+
+const { slug } = Astro.params;
+
+const lessons = await getCollection('kosakata');
+const sortedLessons = lessons.sort((a, b) => a.data.order - b.data.order);
+const lessonIndex = sortedLessons.findIndex(l => l.slug === slug);
+
+if (lessonIndex === -1) {
+  return Astro.redirect('/kosakata');
+}
+
+const lesson = sortedLessons[lessonIndex];
+const prevLesson = lessonIndex > 0 ? sortedLessons[lessonIndex - 1] : null;
+const nextLesson = lessonIndex < sortedLessons.length - 1 ? sortedLessons[lessonIndex + 1] : null;
+
+const { Content } = await lesson.render();
+---
+
+<BaseLayout title={lesson.data.title}>
+  <div class="mb-8">
+    <a href="/kosakata" class="text-gray-500 hover:text-primary transition-colors">← Kembali ke Kosakata</a>
+  </div>
+
+  <article class="prose prose-lg max-w-none">
+    <h1 class="text-3xl font-bold mb-2">{lesson.data.title}</h1>
+    <div class="flex items-center gap-2 text-sm text-gray-500 mb-8">
+      <span class="bg-primary/10 text-primary px-2 py-1 rounded">Kosakata</span>
+      <span>{lesson.data.difficulty === 'beginner' ? '🟢 Pemula' : '🟡 Menengah'}</span>
+    </div>
+    <Content />
+  </article>
+
+  {lesson.data.flashcards && lesson.data.flashcards.length > 0 && (
+    <section class="mt-12">
+      <h2 class="text-2xl font-bold mb-6">🎴 Flashcard</h2>
+      <Flashcard cards={lesson.data.flashcards} lessonSlug={lesson.slug} client:load />
+    </section>
+  )}
+
+  {lesson.data.quiz && lesson.data.quiz.length > 0 && (
+    <section class="mt-12">
+      <h2 class="text-2xl font-bold mb-6">📝 Quiz</h2>
+      <Quiz questions={lesson.data.quiz} lessonSlug={lesson.slug} client:load />
+    </section>
+  )}
+
+  <Navigation
+    prev={prevLesson ? { slug: prevLesson.slug, title: prevLesson.data.title } : undefined}
+    next={nextLesson ? { slug: nextLesson.slug, title: nextLesson.data.title } : undefined}
+    category="kosakata"
+  />
+</BaseLayout>

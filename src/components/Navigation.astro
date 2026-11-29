@@ -1,0 +1,31 @@
+---
+interface Props {
+  prev?: { slug: string; title: string };
+  next?: { slug: string; title: string };
+  category: string;
+}
+
+const { prev, next, category } = Astro.props;
+---
+
+<div class="flex justify-between items-center mt-12 pt-8 border-t">
+  {prev ? (
+    <a href={`/${category}/${prev.slug}`} class="flex items-center gap-2 text-gray-600 hover:text-primary transition-colors">
+      <span>←</span>
+      <div class="text-left">
+        <div class="text-xs text-gray-400">Sebelumnya</div>
+        <div class="font-medium">{prev.title}</div>
+      </div>
+    </a>
+  ) : <div></div>}
+
+  {next ? (
+    <a href={`/${category}/${next.slug}`} class="flex items-center gap-2 text-gray-600 hover:text-primary transition-colors">
+      <div class="text-right">
+        <div class="text-xs text-gray-400">Selanjutnya</div>
+        <div class="font-medium">{next.title}</div>
+      </div>
+      <span>→</span>
+    </a>
+  ) : <div></div>}
+</div>

@@ -1,0 +1,47 @@
+---
+import BaseLayout from '../../layouts/BaseLayout.astro';
+import Progress from '../../components/Progress.astro';
+import { getCollection } from 'astro:content';
+
+const lessons = await getCollection('hiragana');
+const sortedLessons = lessons.sort((a, b) => a.data.order - b.data.order);
+---
+
+<BaseLayout title="Hiragana">
+  <div class="mb-8">
+    <h1 class="text-3xl font-bold mb-2 flex items-center gap-3">
+      <span class="text-4xl font-japanese">あ</span>
+      Hiragana
+    </h1>
+    <p class="text-gray-600">
+      Hiragana adalah huruf dasar Jepang untuk menulis kata-kata asli Jepang.
+      Mulai dari sini untuk belajar membaca dan menulis bahasa Jepang!
+    </p>
+  </div>
+
+  <Progress completed={0} total={sortedLessons.length} />
+
+  <div class="grid gap-4 mt-8">
+    {sortedLessons.map((lesson, index) => (
+      <a
+        href={`/hiragana/${lesson.slug}`}
+        class="group bg-white rounded-xl p-6 shadow-sm hover:shadow-lg transition-all border-2 border-transparent hover:border-primary"
+      >
+        <div class="flex items-center justify-between">
+          <div class="flex items-center gap-4">
+            <div class="w-10 h-10 bg-primary/10 rounded-full flex items-center justify-center text-primary font-bold">
+              {index + 1}
+            </div>
+            <div>
+              <h2 class="font-bold group-hover:text-primary transition-colors">{lesson.data.title}</h2>
+              <p class="text-sm text-gray-500">
+                {lesson.data.difficulty === 'beginner' ? '🟢 Pemula' : '🟡 Menengah'}
+              </p>
+            </div>
+          </div>
+          <div class="text-gray-400 group-hover:text-primary transition-colors">→</div>
+        </div>
+      </a>
+    ))}
+  </div>
+</BaseLayout>

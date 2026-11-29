@@ -1,0 +1,88 @@
+---
+import BaseLayout from '../layouts/BaseLayout.astro';
+
+const categories = [
+  {
+    title: 'Hiragana',
+    description: 'Pelajari huruf dasar Jepang untuk menulis kata-kata asli Jepang',
+    icon: 'あ',
+    href: '/hiragana',
+    color: 'from-red-400 to-pink-500'
+  },
+  {
+    title: 'Katakana',
+    description: 'Pelajari huruf untuk menulis kata serapan dari bahasa asing',
+    icon: 'ア',
+    href: '/katakana',
+    color: 'from-blue-400 to-cyan-500'
+  },
+  {
+    title: 'Kosakata',
+    description: 'Perluas kosa kata bahasa Jepangmu dengan kata-kata sehari-hari',
+    icon: '📚',
+    href: '/kosakata',
+    color: 'from-green-400 to-emerald-500'
+  },
+  {
+    title: 'Grammar',
+    description: 'Pahami struktur kalimat dan tata bahasa dasar Jepang',
+    icon: '📝',
+    href: '/grammar',
+    color: 'from-purple-400 to-violet-500'
+  }
+];
+---
+
+<BaseLayout title="Home">
+  <div class="text-center mb-12">
+    <h1 class="text-4xl md:text-5xl font-bold mb-4">
+      Selamat Datang di <span class="text-primary font-japanese">Basic Nihonggo</span>
+    </h1>
+    <p class="text-xl text-gray-600 max-w-2xl mx-auto">
+      Belajar bahasa Jepang dari nol dengan cara yang mudah dan menyenangkan.
+      Mulai dari huruf dasar hingga percakapan sederhana!
+    </p>
+  </div>
+
+  <div class="grid md:grid-cols-2 gap-6 mb-12">
+    {categories.map(cat => (
+      <a
+        href={cat.href}
+        class="group bg-white rounded-xl p-6 shadow-sm hover:shadow-lg transition-all border-2 border-transparent hover:border-primary"
+      >
+        <div class={`inline-flex items-center justify-center w-16 h-16 rounded-xl bg-gradient-to-br ${cat.color} text-white text-3xl font-japanese mb-4`}>
+          {cat.icon}
+        </div>
+        <h2 class="text-xl font-bold mb-2 group-hover:text-primary transition-colors">{cat.title}</h2>
+        <p class="text-gray-600">{cat.description}</p>
+      </a>
+    ))}
+  </div>
+
+  <div class="bg-white rounded-xl p-8 shadow-sm">
+    <h2 class="text-2xl font-bold mb-6 text-center">Cara Belajar</h2>
+    <div class="grid md:grid-cols-3 gap-6">
+      <div class="text-center">
+        <div class="w-12 h-12 bg-primary/10 rounded-full flex items-center justify-center text-primary text-xl font-bold mx-auto mb-3">1</div>
+        <h3 class="font-medium mb-2">Baca Materi</h3>
+        <p class="text-sm text-gray-600">Pelajari materi dengan contoh dan penjelasan yang mudah dipahami</p>
+      </div>
+      <div class="text-center">
+        <div class="w-12 h-12 bg-secondary/10 rounded-full flex items-center justify-center text-secondary text-xl font-bold mx-auto mb-3">2</div>
+        <h3 class="font-medium mb-2">Latihan Flashcard</h3>
+        <p class="text-sm text-gray-600">Hafalkan dengan kartu interaktif yang bisa dibalik</p>
+      </div>
+      <div class="text-center">
+        <div class="w-12 h-12 bg-accent/30 rounded-full flex items-center justify-center text-yellow-600 text-xl font-bold mx-auto mb-3">3</div>
+        <h3 class="font-medium mb-2">Uji dengan Quiz</h3>
+        <p class="text-sm text-gray-600">Cek pemahamanmu dengan quiz pilihan ganda</p>
+      </div>
+    </div>
+  </div>
+
+  <div class="mt-12 text-center">
+    <a href="/progress" class="inline-flex items-center gap-2 bg-secondary text-white px-6 py-3 rounded-lg font-medium hover:bg-secondary/80 transition-colors">
+      📊 Lihat Progress Belajar
+    </a>
+  </div>
+</BaseLayout>

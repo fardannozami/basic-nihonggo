@@ -1,0 +1,97 @@
+---
+import BaseLayout from '../layouts/BaseLayout.astro';
+import Progress from '../components/Progress.astro';
+import { getCollection } from 'astro:content';
+
+const collections = await Promise.all([
+  getCollection('hiragana'),
+  getCollection('katakana'),
+  getCollection('kosakata'),
+  getCollection('grammar')
+]);
+
+const allLessons = collections.flat();
+const totalLessons = allLessons.length;
+---
+
+<BaseLayout title="Progress">
+  <h1 class="text-3xl font-bold mb-8">📊 Progress Belajar</h1>
+
+  <div class="bg-white rounded-xl p-6 shadow-sm mb-8">
+    <Progress completed={0} total={totalLessons} />
+  </div>
+
+  <div class="grid md:grid-cols-2 gap-6">
+    <div class="bg-white rounded-xl p-6 shadow-sm">
+      <h2 class="text-xl font-bold mb-4 flex items-center gap-2">
+        <span class="text-2xl">あ</span> Hiragana
+      </h2>
+      <Progress completed={0} total={collections[0].length} />
+    </div>
+
+    <div class="bg-white rounded-xl p-6 shadow-sm">
+      <h2 class="text-xl font-bold mb-4 flex items-center gap-2">
+        <span class="text-2xl">ア</span> Katakana
+      </h2>
+      <Progress completed={0} total={collections[1].length} />
+    </div>
+
+    <div class="bg-white rounded-xl p-6 shadow-sm">
+      <h2 class="text-xl font-bold mb-4 flex items-center gap-2">
+        <span class="text-2xl">📚</span> Kosakata
+      </h2>
+      <Progress completed={0} total={collections[2].length} />
+    </div>
+
+    <div class="bg-white rounded-xl p-6 shadow-sm">
+      <h2 class="text-xl font-bold mb-4 flex items-center gap-2">
+        <span class="text-2xl">📝</span> Grammar
+      </h2>
+      <Progress completed={0} total={collections[3].length} />
+    </div>
+  </div>
+
+  <div class="mt-8 bg-white rounded-xl p-6 shadow-sm">
+    <h2 class="text-xl font-bold mb-4">Skor Quiz</h2>
+    <div id="quiz-scores" class="space-y-2">
+      <p class="text-gray-500">Belum ada quiz yang diselesaikan</p>
+    </div>
+  </div>
+
+  <div class="mt-8 text-center">
+    <button
+      id="reset-btn"
+      class="text-red-500 hover:text-red-600 text-sm underline"
+    >
+      Reset Semua Progress
+    </button>
+  </div>
+</BaseLayout>
+
+<script>
+  import { getProgress, resetProgress } from '../utils/storage';
+
+  function updateProgressUI() {
+    const progress = getProgress();
+    const scoresContainer = document.getElementById('quiz-scores');
+
+    if (Object.keys(progress.quizScores).length > 0 && scoresContainer) {
+      scoresContainer.innerHTML = Object.entries(progress.quizScores)
+        .map(([slug, score]) => `
+          <div class="flex justify-between items-center p-2 bg-gray-50 rounded">
+            <span class="text-sm">${slug}</span>
+            <span class="font-bold ${score >= 80 ? 'text-green-500' : score >= 60 ? 'text-yellow-500' : 'text-red-500'}">${score}%</span>
+          </div>
+        `).join('');
+    }
+
+    document.getElementById('reset-btn')?.addEventListener('click', () => {
+      if (confirm('Yakin ingin menghapus semua progress?')) {
+        resetProgress();
+        location.reload();
+      }
+    });
+  }
+
+  updateProgressUI();
+</script>

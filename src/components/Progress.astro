@@ -1,0 +1,22 @@
+---
+interface Props {
+  completed: number;
+  total: number;
+}
+
+const { completed, total } = Astro.props;
+const percentage = total > 0 ? Math.round((completed / total) * 100) : 0;
+---
+
+<div class="bg-white rounded-lg p-4 shadow-sm">
+  <div class="flex justify-between items-center mb-2">
+    <span class="text-sm text-gray-600">Progress</span>
+    <span class="text-sm font-medium">{completed}/{total} ({percentage}%)</span>
+  </div>
+  <div class="h-2 bg-gray-200 rounded-full overflow-hidden">
+    <div
+      class="h-full bg-gradient-to-r from-primary to-secondary transition-all duration-500"
+      style={`width: ${percentage}%`}
+    />
+  </div>
+</div>
