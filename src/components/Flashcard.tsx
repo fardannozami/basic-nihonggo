@@ -15,71 +15,113 @@ function shuffle<T>(arr: T[]): T[] {
   return copy;
 }
 
+function cardKey(card: FlashcardType): string {
+  return `${card.front}||${card.back}`;
+}
+
 export default function Flashcard({ cards }: FlashcardProps) {
   const [current, setCurrent] = useState(0);
   const [isFlipped, setIsFlipped] = useState(false);
-  const [shuffledCards, setShuffledCards] = useState<FlashcardType[]>([]);
-  const [mastered, setMastered] = useState<Set<number>>(new Set());
-  const [showMastered, setShowMastered] = useState(false);
+  const [deck, setDeck] = useState<FlashcardType[]>([]);
+  const [mastered, setMastered] = useState<Set<string>>(new Set());
 
   useEffect(() => {
-    setShuffledCards(shuffle(cards));
+    setDeck(shuffle(cards));
+    setMastered(new Set());
     setCurrent(0);
     setIsFlipped(false);
   }, [cards]);
 
-  const handleFlip = () => {
-    setIsFlipped(!isFlipped);
+  const unmastered = deck
+    .map((card, index) => ({ card, index }))
+    .filter(({ card }) => !mastered.has(cardKey(card)))
+    .map(({ index }) => index);
+
+  const allMastered = deck.length > 0 && unmastered.length === 0;
+  const card = deck[current];
+
+  const goToNextUnmastered = (from: number, currentMastered: Set<string>) => {
+    const remaining = deck
+      .map((c, index) => ({ c, index }))
+      .filter(({ c }) => !currentMastered.has(cardKey(c)))
+      .map(({ index }) => index);
+
+    if (remaining.length === 0) return;
+    const next = remaining.find((index) => index > from) ?? remaining[0];
+    setCurrent(next);
   };
 
-  const handleNext = () => {
-    setIsFlipped(false);
-    setTimeout(() => {
-      setCurrent((current + 1) % shuffledCards.length);
-    }, 150);
-  };
-
-  const handlePrev = () => {
-    setIsFlipped(false);
-    setTimeout(() => {
-      setCurrent((current - 1 + shuffledCards.length) % shuffledCards.length);
-    }, 150);
-  };
+  const handleFlip = () => setIsFlipped((f) => !f);
 
   const handleMastered = () => {
-    const newMastered = new Set(mastered);
-    if (mastered.has(current)) {
-      newMastered.delete(current);
-    } else {
-      newMastered.add(current);
-    }
-    setMastered(newMastered);
+    if (!card) return;
+    const nextMastered = new Set(mastered);
+    nextMastered.add(cardKey(card));
+    setMastered(nextMastered);
+    setIsFlipped(false);
+    goToNextUnmastered(current, nextMastered);
+  };
+
+  const move = (direction: 1 | -1) => {
+    if (unmastered.length === 0) return;
+    setIsFlipped(false);
+    const position = unmastered.indexOf(current);
+    const nextPosition =
+      position === -1
+        ? 0
+        : (position + direction + unmastered.length) % unmastered.length;
+    setCurrent(unmastered[nextPosition]);
   };
 
   const handleShuffle = () => {
-    setShuffledCards(shuffle(shuffledCards));
+    const shuffled = shuffle(deck);
+    setDeck(shuffled);
+    setIsFlipped(false);
+    const firstUnmastered = shuffled.findIndex((c) => !mastered.has(cardKey(c)));
+    setCurrent(firstUnmastered === -1 ? 0 : firstUnmastered);
+  };
+
+  const handleReset = () => {
+    setMastered(new Set());
+    setDeck(shuffle(deck));
     setCurrent(0);
     setIsFlipped(false);
   };
 
   const handleKeyDown = (e: React.KeyboardEvent) => {
-    if (e.key === 'ArrowLeft') handlePrev();
-    if (e.key === 'ArrowRight') handleNext();
+    if (e.key === 'ArrowLeft') move(-1);
+    if (e.key === 'ArrowRight') move(1);
     if (e.key === ' ' || e.key === 'Enter') {
       e.preventDefault();
       handleFlip();
     }
   };
 
-  if (shuffledCards.length === 0) return null;
+  if (deck.length === 0) return null;
 
-  const card = shuffledCards[current];
+  if (allMastered) {
+    return (
+      <div className="bg-white rounded-xl p-8 shadow-lg text-center">
+        <div className="text-6xl mb-4">🎉</div>
+        <h3 className="text-2xl font-bold mb-2">Selesai!</h3>
+        <p className="text-gray-600 mb-6">
+          Semua {deck.length} kartu sudah kamu hafal. Kerja bagus!
+        </p>
+        <button
+          onClick={handleReset}
+          className="bg-secondary text-white px-6 py-3 rounded-lg font-medium hover:bg-secondary/80 transition-colors"
+        >
+          Ulangi dari awal
+        </button>
+      </div>
+    );
+  }
 
   return (
     <div className="bg-white rounded-xl p-6 shadow-lg" onKeyDown={handleKeyDown} tabIndex={0}>
       <div className="flex justify-between items-center mb-4">
         <span className="text-sm text-gray-500">
-          Kartu {current + 1} dari {shuffledCards.length}
+          Sisa {unmastered.length} dari {deck.length} kartu
         </span>
         <div className="flex gap-2">
           <button
@@ -88,12 +130,7 @@ export default function Flashcard({ cards }: FlashcardProps) {
           >
             🔀 Shuffle
           </button>
-          <button
-            onClick={() => setShowMastered(!showMastered)}
-            className="text-sm text-gray-500 hover:text-primary transition-colors"
-          >
-            ✅ {mastered.size} Hafal
-          </button>
+          <span className="text-sm text-gray-500">✅ {mastered.size} Hafal</span>
         </div>
       </div>
 
@@ -122,7 +159,7 @@ export default function Flashcard({ cards }: FlashcardProps) {
 
       <div className="flex justify-between items-center mt-4">
         <button
-          onClick={handlePrev}
+          onClick={() => move(-1)}
           className="px-4 py-2 rounded-lg border border-gray-200 hover:border-primary transition-colors"
         >
           ← Sebelumnya
@@ -130,17 +167,13 @@ export default function Flashcard({ cards }: FlashcardProps) {
 
         <button
           onClick={handleMastered}
-          className={`px-4 py-2 rounded-lg transition-colors ${
-            mastered.has(current)
-              ? 'bg-green-500 text-white'
-              : 'bg-gray-100 hover:bg-green-100'
-          }`}
+          className="px-4 py-2 rounded-lg bg-green-500 text-white hover:bg-green-600 transition-colors"
         >
-          {mastered.has(current) ? '✓ Sudah Hafal' : 'Tandai Hafal'}
+          ✓ Tandai Hafal
         </button>
 
         <button
-          onClick={handleNext}
+          onClick={() => move(1)}
           className="px-4 py-2 rounded-lg bg-primary text-white hover:bg-primary/90 transition-colors"
         >
           Selanjutnya →
@@ -148,22 +181,27 @@ export default function Flashcard({ cards }: FlashcardProps) {
       </div>
 
       <div className="flex justify-center gap-1 mt-4">
-        {shuffledCards.map((_, i) => (
-          <button
-            key={i}
-            onClick={() => {
-              setIsFlipped(false);
-              setCurrent(i);
-            }}
-            className={`w-2 h-2 rounded-full transition-colors ${
-              mastered.has(i)
-                ? 'bg-green-500'
-                : i === current
-                ? 'bg-primary'
-                : 'bg-gray-200'
-            }`}
-          />
-        ))}
+        {deck.map((c, i) => {
+          const isMastered = mastered.has(cardKey(c));
+          return (
+            <button
+              key={i}
+              onClick={() => {
+                if (isMastered) return;
+                setIsFlipped(false);
+                setCurrent(i);
+              }}
+              disabled={isMastered}
+              className={`w-2 h-2 rounded-full transition-colors ${
+                isMastered
+                  ? 'bg-green-500'
+                  : i === current
+                  ? 'bg-primary'
+                  : 'bg-gray-200 cursor-pointer'
+              }`}
+            />
+          );
+        })}
       </div>
     </div>
   );
