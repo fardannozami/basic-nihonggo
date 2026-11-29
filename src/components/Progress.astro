@@ -2,21 +2,49 @@
 interface Props {
   completed: number;
   total: number;
+  category?: string;
 }
 
-const { completed, total } = Astro.props;
+const { completed, total, category = 'all' } = Astro.props;
 const percentage = total > 0 ? Math.round((completed / total) * 100) : 0;
 ---
 
-<div class="bg-white rounded-lg p-4 shadow-sm">
+<div class="bg-white rounded-lg p-4 shadow-sm" data-progress data-category={category} data-total={total}>
   <div class="flex justify-between items-center mb-2">
     <span class="text-sm text-gray-600">Progress</span>
-    <span class="text-sm font-medium">{completed}/{total} ({percentage}%)</span>
+    <span class="text-sm font-medium" data-progress-label>{completed}/{total} ({percentage}%)</span>
   </div>
   <div class="h-2 bg-gray-200 rounded-full overflow-hidden">
     <div
       class="h-full bg-gradient-to-r from-primary to-secondary transition-all duration-500"
+      data-progress-bar
       style={`width: ${percentage}%`}
     />
   </div>
 </div>
+
+<script>
+  import { getProgress } from '../utils/storage';
+
+  function updateBars() {
+    const progress = getProgress();
+    const completed = progress.completedLessons;
+
+    document.querySelectorAll<HTMLElement>('[data-progress]').forEach((el) => {
+      const category = el.dataset.category || 'all';
+      const total = Number(el.dataset.total || '0');
+      const count = category === 'all'
+        ? completed.length
+        : completed.filter((slug) => slug.startsWith(`${category}/`)).length;
+      const percentage = total > 0 ? Math.round((count / total) * 100) : 0;
+
+      const label = el.querySelector<HTMLElement>('[data-progress-label]');
+      const bar = el.querySelector<HTMLElement>('[data-progress-bar]');
+      if (label) label.textContent = `${count}/${total} (${percentage}%)`;
+      if (bar) bar.style.width = `${percentage}%`;
+    });
+  }
+
+  updateBars();
+  document.addEventListener('astro:page-load', updateBars);
+</script>

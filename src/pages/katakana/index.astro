@@ -2,6 +2,7 @@
 import BaseLayout from '../../layouts/BaseLayout.astro';
 import Progress from '../../components/Progress.astro';
 import { getCollection } from 'astro:content';
+import { toSlug } from '../../utils/slug';
 
 const lessons = await getCollection('katakana');
 const sortedLessons = lessons.sort((a, b) => a.data.order - b.data.order);
@@ -19,12 +20,12 @@ const sortedLessons = lessons.sort((a, b) => a.data.order - b.data.order);
     </p>
   </div>
 
-  <Progress completed={0} total={sortedLessons.length} />
+  <Progress completed={0} total={sortedLessons.length} category="katakana" />
 
   <div class="grid gap-4 mt-8">
     {sortedLessons.map((lesson, index) => (
       <a
-        href={`/katakana/${lesson.slug}`}
+        href={`/katakana/${toSlug(lesson.id)}`}
         class="group bg-white rounded-xl p-6 shadow-sm hover:shadow-lg transition-all border-2 border-transparent hover:border-primary"
       >
         <div class="flex items-center justify-between">

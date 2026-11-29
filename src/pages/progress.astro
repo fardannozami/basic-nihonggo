@@ -26,28 +26,28 @@ const totalLessons = allLessons.length;
       <h2 class="text-xl font-bold mb-4 flex items-center gap-2">
         <span class="text-2xl">あ</span> Hiragana
       </h2>
-      <Progress completed={0} total={collections[0].length} />
+      <Progress completed={0} total={collections[0].length} category="hiragana" />
     </div>
 
     <div class="bg-white rounded-xl p-6 shadow-sm">
       <h2 class="text-xl font-bold mb-4 flex items-center gap-2">
         <span class="text-2xl">ア</span> Katakana
       </h2>
-      <Progress completed={0} total={collections[1].length} />
+      <Progress completed={0} total={collections[1].length} category="katakana" />
     </div>
 
     <div class="bg-white rounded-xl p-6 shadow-sm">
       <h2 class="text-xl font-bold mb-4 flex items-center gap-2">
         <span class="text-2xl">📚</span> Kosakata
       </h2>
-      <Progress completed={0} total={collections[2].length} />
+      <Progress completed={0} total={collections[2].length} category="kosakata" />
     </div>
 
     <div class="bg-white rounded-xl p-6 shadow-sm">
       <h2 class="text-xl font-bold mb-4 flex items-center gap-2">
         <span class="text-2xl">📝</span> Grammar
       </h2>
-      <Progress completed={0} total={collections[3].length} />
+      <Progress completed={0} total={collections[3].length} category="grammar" />
     </div>
   </div>
 
@@ -79,7 +79,7 @@ const totalLessons = allLessons.length;
       scoresContainer.innerHTML = Object.entries(progress.quizScores)
         .map(([slug, score]) => `
           <div class="flex justify-between items-center p-2 bg-gray-50 rounded">
-            <span class="text-sm">${slug}</span>
+            <span class="text-sm">${slug.replace('/', ' · ')}</span>
             <span class="font-bold ${score >= 80 ? 'text-green-500' : score >= 60 ? 'text-yellow-500' : 'text-red-500'}">${score}%</span>
           </div>
         `).join('');

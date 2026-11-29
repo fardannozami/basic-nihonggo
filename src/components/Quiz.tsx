@@ -7,58 +7,69 @@ interface QuizProps {
   lessonSlug: string;
 }
 
+interface PreparedQuestion extends QuizQuestion {
+  correctIndex: number;
+}
+
+function shuffle<T>(arr: T[]): T[] {
+  const copy = [...arr];
+  for (let i = copy.length - 1; i > 0; i--) {
+    const j = Math.floor(Math.random() * (i + 1));
+    [copy[i], copy[j]] = [copy[j], copy[i]];
+  }
+  return copy;
+}
+
+function prepareQuestions(questions: QuizQuestion[]): PreparedQuestion[] {
+  return shuffle(questions).map((q) => {
+    const correctAnswer = q.options[q.answer];
+    const options = shuffle(q.options);
+    return {
+      ...q,
+      options,
+      correctIndex: options.indexOf(correctAnswer)
+    };
+  });
+}
+
 export default function Quiz({ questions, lessonSlug }: QuizProps) {
   const [current, setCurrent] = useState(0);
   const [selected, setSelected] = useState<number | null>(null);
   const [showResult, setShowResult] = useState(false);
   const [score, setScore] = useState(0);
-  const [answers, setAnswers] = useState<(number | null)[]>([]);
-  const [shuffledQuestions, setShuffledQuestions] = useState<QuizQuestion[]>([]);
   const [completed, setCompleted] = useState(false);
+  const [prepared, setPrepared] = useState<PreparedQuestion[]>([]);
+  const [key, setKey] = useState(0);
 
   useEffect(() => {
-    const shuffled = [...questions].sort(() => Math.random() - 0.5).map(q => ({
-      ...q,
-      options: [...q.options].sort(() => Math.random() - 0.5),
-      answer: q.options.indexOf(q.options.sort(() => Math.random() - 0.5)[q.answer])
-    }));
-    setShuffledQuestions(questions.map(q => ({
-      ...q,
-      options: [...q.options].sort(() => Math.random() - 0.5)
-    })));
-    setAnswers(new Array(questions.length).fill(null));
-  }, [questions]);
+    setPrepared(prepareQuestions(questions));
+  }, [questions, key]);
+
+  const question = prepared[current];
+  const isCorrect = selected !== null && question && selected === question.correctIndex;
 
   const handleSelect = (index: number) => {
     if (showResult) return;
     setSelected(index);
   };
 
-  const handleNext = () => {
-    if (selected === null) return;
+  const handleSubmit = () => {
+    if (selected === null || !question) return;
 
-    const newAnswers = [...answers];
-    newAnswers[current] = selected;
-    setAnswers(newAnswers);
-
-    if (shuffledQuestions[current].options[selected] === shuffledQuestions[current].options[shuffledQuestions[current].answer]) {
-      setScore(score + 1);
-    }
-
-    setSelected(null);
+    const correct = selected === question.correctIndex;
+    if (correct) setScore((s) => s + 1);
     setShowResult(true);
 
     setTimeout(() => {
       setShowResult(false);
-      if (current < shuffledQuestions.length - 1) {
-        setCurrent(current + 1);
+      setSelected(null);
+      if (current < prepared.length - 1) {
+        setCurrent((c) => c + 1);
       } else {
-        setCompleted(true);
-        const finalScore = Math.round(((newAnswers.filter((a, i) =>
-          shuffledQuestions[i] && shuffledQuestions[i].options[a!] === shuffledQuestions[i].options[shuffledQuestions[i].answer]
-        ).length) / shuffledQuestions.length) * 100);
+        const finalScore = Math.round(((score + (correct ? 1 : 0)) / prepared.length) * 100);
         saveQuizScore(lessonSlug, finalScore);
         markLessonComplete(lessonSlug);
+        setCompleted(true);
       }
     }, 1500);
   };
@@ -68,14 +79,14 @@ export default function Quiz({ questions, lessonSlug }: QuizProps) {
     setSelected(null);
     setShowResult(false);
     setScore(0);
-    setAnswers(new Array(questions.length).fill(null));
     setCompleted(false);
+    setKey((k) => k + 1);
   };
 
-  if (shuffledQuestions.length === 0) return null;
+  if (prepared.length === 0) return null;
 
   if (completed) {
-    const finalScore = Math.round((score / shuffledQuestions.length) * 100);
+    const finalScore = Math.round((score / prepared.length) * 100);
     return (
       <div className="bg-white rounded-xl p-8 shadow-lg text-center">
         <div className="text-6xl mb-4">
@@ -100,17 +111,14 @@ export default function Quiz({ questions, lessonSlug }: QuizProps) {
     );
   }
 
-  const question = shuffledQuestions[current];
-  const isCorrect = selected !== null && question.options[selected] === question.options[question.answer];
-
   return (
     <div className="bg-white rounded-xl p-6 shadow-lg">
       <div className="flex justify-between items-center mb-6">
         <span className="text-sm text-gray-500">
-          Pertanyaan {current + 1} dari {shuffledQuestions.length}
+          Pertanyaan {current + 1} dari {prepared.length}
         </span>
         <div className="flex gap-1">
-          {shuffledQuestions.map((_, i) => (
+          {prepared.map((_, i) => (
             <div
               key={i}
               className={`w-2 h-2 rounded-full ${
@@ -129,9 +137,9 @@ export default function Quiz({ questions, lessonSlug }: QuizProps) {
             key={i}
             onClick={() => handleSelect(i)}
             disabled={showResult}
-            className={`w-full text-left p-4 rounded-lg border-2 transition-all ${
+            className={`w-full text-left p-4 rounded-lg border-2 transition-all font-japanese text-lg ${
               showResult
-                ? i === question.answer
+                ? i === question.correctIndex
                   ? 'border-green-500 bg-green-50'
                   : selected === i
                   ? 'border-red-500 bg-red-50'
@@ -141,7 +149,7 @@ export default function Quiz({ questions, lessonSlug }: QuizProps) {
                 : 'border-gray-200 hover:border-primary/50'
             }`}
           >
-            <span className="font-japanese text-lg">{option}</span>
+            {option}
           </button>
         ))}
       </div>
@@ -154,7 +162,7 @@ export default function Quiz({ questions, lessonSlug }: QuizProps) {
       )}
 
       <button
-        onClick={handleNext}
+        onClick={handleSubmit}
         disabled={selected === null || showResult}
         className={`mt-6 w-full py-3 rounded-lg font-medium transition-colors ${
           selected === null || showResult
@@ -162,7 +170,7 @@ export default function Quiz({ questions, lessonSlug }: QuizProps) {
             : 'bg-primary text-white hover:bg-primary/90'
         }`}
       >
-        {current < shuffledQuestions.length - 1 ? 'Selanjutnya' : 'Selesai'}
+        {current < prepared.length - 1 ? 'Selanjutnya' : 'Selesai'}
       </button>
     </div>
   );
