@@ -1,0 +1,154 @@
+---
+import BaseLayout from '../layouts/BaseLayout.astro';
+import Progress from './Progress.astro';
+import { getCollection } from 'astro:content';
+import { toSlug } from '../utils/slug';
+import { CATEGORIES, difficultyLabel } from '../utils/categories';
+import type { Category } from '../types';
+
+interface Props {
+  category: Category;
+}
+
+const { category } = Astro.props;
+const meta = CATEGORIES[category];
+const lessons = (await getCollection(category)).sort((a, b) => a.data.order - b.data.order);
+
+const items = lessons.map((lesson) => {
+  const [main, jp] = lesson.data.title.split(/\s+-\s+/);
+  return {
+    slug: `${category}/${toSlug(lesson.id)}`,
+    href: `/${category}/${toSlug(lesson.id)}`,
+    title: main,
+    jp,
+    difficulty: difficultyLabel(lesson.data.difficulty),
+    cards: lesson.data.flashcards?.length ?? 0,
+    questions: lesson.data.quiz?.length ?? 0
+  };
+});
+---
+
+<BaseLayout title={meta.title} description={meta.description}>
+  <section class="relative overflow-hidden card p-6 md:p-8 mb-8 animate-fade-up">
+    <div class="absolute inset-0 bg-pattern opacity-60 pointer-events-none"></div>
+    <div
+      class="absolute -right-6 -top-10 font-japanese font-bold text-[11rem] leading-none opacity-[0.07] select-none pointer-events-none"
+      aria-hidden="true"
+    >
+      {meta.icon}
+    </div>
+
+    <div class="relative">
+      <nav class="text-sm text-muted mb-4" aria-label="Breadcrumb">
+        <a href="/" class="hover:text-primary">Beranda</a>
+        <span class="mx-1.5">/</span>
+        <span class="text-ink font-medium">{meta.title}</span>
+      </nav>
+
+      <div class="flex items-start gap-4 mb-4">
+        <div class:list={['grid place-items-center w-14 h-14 shrink-0 rounded-2xl text-white text-3xl font-japanese shadow-sm bg-gradient-to-br', meta.gradient]}>
+          {meta.icon}
+        </div>
+        <div>
+          <h1 class="text-3xl md:text-4xl font-extrabold tracking-tight">{meta.title}</h1>
+          <p class="text-muted mt-1 max-w-xl">{meta.description}</p>
+        </div>
+      </div>
+
+      <div class="grid md:grid-cols-[1fr_auto] gap-4 md:items-end mt-6">
+        <Progress completed={0} total={items.length} category={category} barClass={`bg-gradient-to-r ${meta.gradient}`} />
+        <a href={items[0]?.href} id="continue-btn" class="btn-primary w-full md:w-auto">
+          <span data-continue-label>Mulai Belajar</span>
+          <span aria-hidden="true">→</span>
+        </a>
+      </div>
+    </div>
+  </section>
+
+  <div class="flex items-center justify-between mb-4">
+    <h2 class="text-lg font-bold">Daftar Materi</h2>
+    <span class="text-sm text-muted">{items.length} materi</span>
+  </div>
+
+  <ol class="grid sm:grid-cols-2 gap-3" data-lessons={JSON.stringify(items.map((i) => ({ slug: i.slug, href: i.href, title: i.title })))}>
+    {items.map((item, index) => (
+      <li class="animate-fade-up" style={`animation-delay: ${Math.min(index * 30, 300)}ms`}>
+        <a
+          href={item.href}
+          data-lesson={item.slug}
+          class="group card card-hover flex items-center gap-4 p-4 h-full"
+        >
+          <div
+            class:list={['relative grid place-items-center w-11 h-11 shrink-0 rounded-xl font-bold transition-colors', meta.softBg, meta.text]}
+            data-lesson-badge
+          >
+            <span data-lesson-num>{index + 1}</span>
+            <svg class="hidden w-5 h-5" data-lesson-check viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <path d="M5 12l5 5L20 7" />
+            </svg>
+          </div>
+
+          <div class="min-w-0 flex-1">
+            <h3 class="font-semibold leading-snug group-hover:text-primary transition-colors">
+              {item.title}
+            </h3>
+            {item.jp && <p class="font-japanese text-muted text-sm truncate">{item.jp}</p>}
+            <div class="flex flex-wrap items-center gap-1.5 mt-2">
+              <span class:list={['chip', item.difficulty.cls]}>{item.difficulty.label}</span>
+              {item.cards > 0 && <span class="chip bg-surface-2 text-muted">{item.cards} kartu</span>}
+              {item.questions > 0 && <span class="chip bg-surface-2 text-muted">{item.questions} soal</span>}
+              <span class="chip hidden" data-lesson-score></span>
+            </div>
+          </div>
+
+          <span class="text-muted group-hover:text-primary group-hover:translate-x-0.5 transition-all" aria-hidden="true">→</span>
+        </a>
+      </li>
+    ))}
+  </ol>
+</BaseLayout>
+
+<script>
+  import { getProgress, PROGRESS_EVENT } from '../utils/storage';
+
+  function render() {
+    const list = document.querySelector<HTMLElement>('[data-lessons]');
+    if (!list) return;
+    const lessons: { slug: string; href: string; title: string }[] = JSON.parse(list.dataset.lessons || '[]');
+    const { completedLessons, quizScores } = getProgress();
+
+    document.querySelectorAll<HTMLAnchorElement>('[data-lesson]').forEach((el) => {
+      const slug = el.dataset.lesson!;
+      const done = completedLessons.includes(slug);
+      const badge = el.querySelector<HTMLElement>('[data-lesson-badge]');
+      el.querySelector('[data-lesson-num]')?.classList.toggle('hidden', done);
+      el.querySelector('[data-lesson-check]')?.classList.toggle('hidden', !done);
+      badge?.classList.toggle('!bg-success', done);
+      badge?.classList.toggle('!text-white', done);
+
+      const scoreEl = el.querySelector<HTMLElement>('[data-lesson-score]');
+      const score = quizScores[slug];
+      if (scoreEl && score !== undefined) {
+        scoreEl.textContent = `Skor ${score}%`;
+        scoreEl.classList.remove('hidden');
+        scoreEl.classList.add(...(score >= 80 ? ['bg-success/10', 'text-success'] : ['bg-accent/15', 'text-accent']));
+      }
+    });
+
+    const btn = document.getElementById('continue-btn') as HTMLAnchorElement | null;
+    const label = btn?.querySelector('[data-continue-label]');
+    if (!btn || !label) return;
+    const doneCount = lessons.filter((l) => completedLessons.includes(l.slug)).length;
+    const next = lessons.find((l) => !completedLessons.includes(l.slug));
+    if (!next) {
+      btn.href = lessons[0]?.href ?? '#';
+      label.textContent = 'Semua selesai 🎉 Ulangi';
+    } else {
+      btn.href = next.href;
+      label.textContent = doneCount === 0 ? 'Mulai Belajar' : `Lanjutkan: ${next.title}`;
+    }
+  }
+
+  render();
+  window.addEventListener(PROGRESS_EVENT, render);
+</script>

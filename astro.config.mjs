@@ -5,7 +5,7 @@ import tailwind from '@astrojs/tailwind';
 export default defineConfig({
   integrations: [
     react(),
-    tailwind()
+    tailwind({ applyBaseStyles: false })
   ],
   output: 'static',
   site: 'https://basic-nihonggo.vercel.app'

@@ -3,48 +3,66 @@ interface Props {
   completed: number;
   total: number;
   category?: string;
+  label?: string;
+  barClass?: string;
 }
 
-const { completed, total, category = 'all' } = Astro.props;
+const {
+  completed,
+  total,
+  category = 'all',
+  label = 'Progress',
+  barClass = 'bg-gradient-to-r from-primary to-accent'
+} = Astro.props;
 const percentage = total > 0 ? Math.round((completed / total) * 100) : 0;
 ---
 
-<div class="bg-white rounded-lg p-4 shadow-sm" data-progress data-category={category} data-total={total}>
-  <div class="flex justify-between items-center mb-2">
-    <span class="text-sm text-gray-600">Progress</span>
-    <span class="text-sm font-medium" data-progress-label>{completed}/{total} ({percentage}%)</span>
+<div data-progress data-category={category} data-total={total}>
+  <div class="flex justify-between items-baseline mb-2 text-sm">
+    <span class="text-muted font-medium">{label}</span>
+    <span class="font-semibold tabular-nums">
+      <span data-progress-count>{completed}</span><span class="text-muted">/{total} materi</span>
+      <span class="ml-1 text-muted" data-progress-label>· {percentage}%</span>
+    </span>
   </div>
-  <div class="h-2 bg-gray-200 rounded-full overflow-hidden">
-    <div
-      class="h-full bg-gradient-to-r from-primary to-secondary transition-all duration-500"
-      data-progress-bar
-      style={`width: ${percentage}%`}
-    />
+  <div
+    class="h-2.5 bg-surface-2 rounded-full overflow-hidden"
+    role="progressbar"
+    aria-valuemin="0"
+    aria-valuemax="100"
+    aria-valuenow={percentage}
+    data-progress-track
+  >
+    <div class:list={['h-full rounded-full transition-all duration-700 ease-out', barClass]} data-progress-bar style={`width: ${percentage}%`}></div>
   </div>
 </div>
 
 <script>
-  import { getProgress } from '../utils/storage';
+  import { getProgress, PROGRESS_EVENT } from '../utils/storage';
 
   function updateBars() {
-    const progress = getProgress();
-    const completed = progress.completedLessons;
+    const completed = getProgress().completedLessons;
 
     document.querySelectorAll<HTMLElement>('[data-progress]').forEach((el) => {
       const category = el.dataset.category || 'all';
       const total = Number(el.dataset.total || '0');
-      const count = category === 'all'
-        ? completed.length
-        : completed.filter((slug) => slug.startsWith(`${category}/`)).length;
+      const count =
+        category === 'all'
+          ? completed.length
+          : completed.filter((slug) => slug.startsWith(`${category}/`)).length;
       const percentage = total > 0 ? Math.round((count / total) * 100) : 0;
 
+      const countEl = el.querySelector<HTMLElement>('[data-progress-count]');
       const label = el.querySelector<HTMLElement>('[data-progress-label]');
       const bar = el.querySelector<HTMLElement>('[data-progress-bar]');
-      if (label) label.textContent = `${count}/${total} (${percentage}%)`;
+      const track = el.querySelector<HTMLElement>('[data-progress-track]');
+      if (countEl) countEl.textContent = String(count);
+      if (label) label.textContent = `· ${percentage}%`;
       if (bar) bar.style.width = `${percentage}%`;
+      if (track) track.setAttribute('aria-valuenow', String(percentage));
     });
   }
 
   updateBars();
-  document.addEventListener('astro:page-load', updateBars);
+  window.addEventListener(PROGRESS_EVENT, updateBars);
 </script>

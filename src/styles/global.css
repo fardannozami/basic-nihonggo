@@ -1,0 +1,247 @@
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+/* ---------- Design tokens (RGB triplets) ---------- */
+:root {
+  --c-bg: 250 247 242;          /* kertas washi */
+  --c-surface: 255 255 255;
+  --c-surface-2: 244 240 233;
+  --c-line: 229 222 211;
+  --c-ink: 31 36 48;
+  --c-muted: 104 110 124;
+  --c-primary: 214 72 56;       /* shu – merah torii */
+  --c-secondary: 45 86 156;     /* ai – indigo */
+  --c-accent: 226 168 52;       /* yamabuki – kuning */
+  --c-matcha: 84 132 64;
+  --c-fuji: 128 96 178;
+  --c-success: 34 139 84;
+  --c-danger: 200 56 56;
+  color-scheme: light;
+}
+
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme='light']) {
+    --c-bg: 16 18 25;
+    --c-surface: 25 28 37;
+    --c-surface-2: 33 37 49;
+    --c-line: 47 52 66;
+    --c-ink: 236 233 226;
+    --c-muted: 156 161 174;
+    --c-primary: 240 108 90;
+    --c-secondary: 118 156 228;
+    --c-accent: 240 190 92;
+    --c-matcha: 132 186 108;
+    --c-fuji: 174 146 228;
+    --c-success: 76 196 128;
+    --c-danger: 240 104 104;
+    color-scheme: dark;
+  }
+}
+
+:root[data-theme='dark'] {
+  --c-bg: 16 18 25;
+  --c-surface: 25 28 37;
+  --c-surface-2: 33 37 49;
+  --c-line: 47 52 66;
+  --c-ink: 236 233 226;
+  --c-muted: 156 161 174;
+  --c-primary: 240 108 90;
+  --c-secondary: 118 156 228;
+  --c-accent: 240 190 92;
+  --c-matcha: 132 186 108;
+  --c-fuji: 174 146 228;
+  --c-success: 76 196 128;
+  --c-danger: 240 104 104;
+  color-scheme: dark;
+}
+
+@layer base {
+  html {
+    scroll-behavior: smooth;
+    scroll-padding-top: 5rem;
+    -webkit-tap-highlight-color: transparent;
+  }
+
+  body {
+    @apply bg-background text-ink font-body antialiased;
+  }
+
+  :focus-visible {
+    @apply outline-none ring-2 ring-primary ring-offset-2 ring-offset-background rounded-md;
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    *, *::before, *::after {
+      animation-duration: 0.01ms !important;
+      transition-duration: 0.01ms !important;
+      scroll-behavior: auto !important;
+    }
+  }
+}
+
+@layer components {
+  .card {
+    @apply bg-surface border border-line rounded-2xl shadow-soft;
+  }
+
+  .card-hover {
+    @apply transition-all duration-200 hover:-translate-y-0.5 hover:shadow-lift hover:border-primary/40;
+  }
+
+  .btn {
+    @apply inline-flex items-center justify-center gap-2 rounded-xl px-5 py-3 font-semibold transition-all duration-150 active:scale-[0.98] disabled:opacity-40 disabled:cursor-not-allowed disabled:active:scale-100;
+  }
+
+  .btn-primary {
+    @apply btn bg-primary text-white hover:bg-primary/90 shadow-sm;
+  }
+
+  .btn-secondary {
+    @apply btn bg-secondary text-white hover:bg-secondary/90 shadow-sm;
+  }
+
+  .btn-ghost {
+    @apply btn bg-surface border border-line text-ink hover:border-primary/50 hover:text-primary;
+  }
+
+  .chip {
+    @apply inline-flex items-center gap-1 rounded-full px-2.5 py-0.5 text-xs font-semibold;
+  }
+
+  .kbd {
+    @apply inline-flex items-center justify-center min-w-[1.5rem] h-6 px-1.5 rounded-md border border-line bg-surface-2 text-[11px] font-semibold text-muted;
+  }
+
+  /* Latar motif seigaiha (gelombang) halus */
+  .bg-pattern {
+    background-image: radial-gradient(circle at 1px 1px, rgb(var(--c-ink) / 0.07) 1px, transparent 0);
+    background-size: 18px 18px;
+  }
+}
+
+/* ---------- Flashcard 3D ---------- */
+.font-japanese {
+  font-family: 'Noto Sans JP', sans-serif;
+}
+
+.perspective-1000 {
+  perspective: 1000px;
+}
+
+.transform-style-preserve-3d {
+  transform-style: preserve-3d;
+}
+
+.backface-hidden {
+  backface-visibility: hidden;
+  -webkit-backface-visibility: hidden;
+}
+
+.rotate-y-180 {
+  transform: rotateY(180deg);
+}
+
+/* ---------- Konten materi (Markdown) ---------- */
+.lesson-content {
+  @apply text-[1.05rem] leading-relaxed text-ink;
+}
+
+.lesson-content > * + * {
+  @apply mt-4;
+}
+
+.lesson-content h2 {
+  @apply text-2xl font-bold mt-2 mb-4 pb-3 border-b border-line;
+}
+
+.lesson-content h3 {
+  @apply text-xl font-bold mt-10 mb-3 flex items-center gap-2;
+}
+
+.lesson-content h3::before {
+  content: '';
+  @apply inline-block w-1.5 h-5 rounded-full bg-primary;
+}
+
+.lesson-content p {
+  @apply text-ink/90;
+}
+
+.lesson-content strong {
+  @apply font-semibold text-primary;
+}
+
+.lesson-content ul,
+.lesson-content ol {
+  @apply pl-6 space-y-1.5;
+}
+
+.lesson-content ul {
+  @apply list-disc;
+}
+
+.lesson-content ol {
+  @apply list-decimal;
+}
+
+.lesson-content li::marker {
+  @apply text-primary/70;
+}
+
+.lesson-content a {
+  @apply text-secondary underline underline-offset-2 hover:text-primary;
+}
+
+.lesson-content blockquote {
+  @apply border-l-4 border-accent bg-accent/10 rounded-r-xl px-4 py-3 italic;
+}
+
+.lesson-content code {
+  @apply font-japanese bg-surface-2 rounded px-1.5 py-0.5 text-[0.95em];
+}
+
+.lesson-content pre {
+  @apply bg-surface-2 border border-line rounded-xl p-4 overflow-x-auto text-sm;
+}
+
+.lesson-content pre code {
+  @apply bg-transparent p-0;
+}
+
+.lesson-content hr {
+  @apply my-8 border-line;
+}
+
+/* Tabel: dibungkus scroll horizontal via wrapper JS, tapi aman juga tanpa */
+.lesson-content .table-wrap {
+  @apply my-6 overflow-x-auto rounded-xl border border-line;
+}
+
+.lesson-content table {
+  @apply w-full border-collapse text-left text-[0.95rem];
+}
+
+.lesson-content .table-wrap table {
+  @apply my-0;
+}
+
+.lesson-content th {
+  @apply bg-surface-2 font-semibold text-muted text-xs uppercase tracking-wide px-4 py-3;
+}
+
+.lesson-content td {
+  @apply px-4 py-3 border-t border-line;
+}
+
+.lesson-content tbody tr:hover {
+  @apply bg-primary/5;
+}
+
+.lesson-content td:first-child {
+  @apply font-japanese text-2xl font-medium;
+}
+
+.lesson-content .speakable {
+  @apply cursor-pointer rounded-md transition-colors hover:text-primary;
+}

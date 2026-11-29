@@ -1,10 +1,12 @@
-import { useState, useEffect } from 'react';
+import { useState, useEffect, useRef } from 'react';
 import type { QuizQuestion } from '../types';
-import { saveQuizScore, markLessonComplete } from '../utils/storage';
+import { saveQuizScore, markLessonComplete, getQuizScore } from '../utils/storage';
 
 interface QuizProps {
   questions: QuizQuestion[];
   lessonSlug: string;
+  nextHref?: string;
+  nextTitle?: string;
 }
 
 interface PreparedQuestion {
@@ -13,6 +15,14 @@ interface PreparedQuestion {
   options: string[];
   correctIndex: number;
 }
+
+interface AnswerRecord {
+  question: PreparedQuestion;
+  selected: number;
+  correct: boolean;
+}
+
+const LETTERS = ['A', 'B', 'C', 'D', 'E', 'F'];
 
 function shuffle<T>(arr: T[]): T[] {
   const copy = [...arr];
@@ -25,9 +35,7 @@ function shuffle<T>(arr: T[]): T[] {
 
 function prepareQuestions(questions: QuizQuestion[]): PreparedQuestion[] {
   return shuffle(questions).map((q) => {
-    const options = shuffle(
-      q.options.map((text, index) => ({ text, correct: index === q.answer }))
-    );
+    const options = shuffle(q.options.map((text, index) => ({ text, correct: index === q.answer })));
     return {
       question: q.question,
       explanation: q.explanation,
@@ -37,146 +45,249 @@ function prepareQuestions(questions: QuizQuestion[]): PreparedQuestion[] {
   });
 }
 
-export default function Quiz({ questions, lessonSlug }: QuizProps) {
+export default function Quiz({ questions, lessonSlug, nextHref, nextTitle }: QuizProps) {
   const [current, setCurrent] = useState(0);
   const [selected, setSelected] = useState<number | null>(null);
-  const [showResult, setShowResult] = useState(false);
-  const [score, setScore] = useState(0);
+  const [checked, setChecked] = useState(false);
+  const [answers, setAnswers] = useState<AnswerRecord[]>([]);
   const [completed, setCompleted] = useState(false);
   const [prepared, setPrepared] = useState<PreparedQuestion[]>([]);
   const [attempt, setAttempt] = useState(0);
+  const [bestBefore, setBestBefore] = useState<number | undefined>(undefined);
+  const nextBtnRef = useRef<HTMLButtonElement>(null);
+  const rootRef = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
     setPrepared(prepareQuestions(questions));
-  }, [questions, attempt]);
+    setBestBefore(getQuizScore(lessonSlug));
+  }, [questions, attempt, lessonSlug]);
+
+  useEffect(() => {
+    if (checked) nextBtnRef.current?.focus({ preventScroll: true });
+  }, [checked]);
 
   const question = prepared[current];
-  const isCorrect = selected !== null && question && selected === question.correctIndex;
+  const isCorrect = checked && question && selected === question.correctIndex;
+  const score = answers.filter((a) => a.correct).length;
+  const isLast = current === prepared.length - 1;
 
   const handleSelect = (index: number) => {
-    if (showResult) return;
+    if (checked) return;
     setSelected(index);
   };
 
-  const handleSubmit = () => {
-    if (selected === null || !question) return;
-
+  const handleCheck = () => {
+    if (selected === null || !question || checked) return;
     const correct = selected === question.correctIndex;
-    if (correct) setScore((s) => s + 1);
-    setShowResult(true);
+    setAnswers((a) => [...a, { question, selected, correct }]);
+    setChecked(true);
+  };
 
-    setTimeout(() => {
-      setShowResult(false);
+  const handleNext = () => {
+    if (!checked) return;
+    if (!isLast) {
+      setCurrent((c) => c + 1);
       setSelected(null);
-      if (current < prepared.length - 1) {
-        setCurrent((c) => c + 1);
-      } else {
-        const finalScore = Math.round(((score + (correct ? 1 : 0)) / prepared.length) * 100);
-        saveQuizScore(lessonSlug, finalScore);
-        markLessonComplete(lessonSlug);
-        setCompleted(true);
-      }
-    }, 1500);
+      setChecked(false);
+      return;
+    }
+    const finalScore = Math.round((score / prepared.length) * 100);
+    saveQuizScore(lessonSlug, finalScore);
+    markLessonComplete(lessonSlug);
+    setCompleted(true);
+    rootRef.current?.scrollIntoView({ behavior: 'smooth', block: 'start' });
   };
 
   const handleRestart = () => {
     setCurrent(0);
     setSelected(null);
-    setShowResult(false);
-    setScore(0);
+    setChecked(false);
+    setAnswers([]);
     setCompleted(false);
     setAttempt((a) => a + 1);
+  };
+
+  const handleKeyDown = (e: React.KeyboardEvent) => {
+    if (completed || !question) return;
+    const key = e.key.toUpperCase();
+    const num = Number(key);
+    if (num >= 1 && num <= question.options.length) return handleSelect(num - 1);
+    const letterIndex = LETTERS.indexOf(key);
+    if (letterIndex !== -1 && letterIndex < question.options.length) return handleSelect(letterIndex);
+
+    if (e.key === 'Enter') {
+      const optAttr = (e.target as HTMLElement).dataset?.option;
+      if (optAttr !== undefined && !checked && Number(optAttr) !== selected) return; // biarkan memilih
+      e.preventDefault();
+      if (checked) handleNext();
+      else handleCheck();
+    }
   };
 
   if (prepared.length === 0) return null;
 
   if (completed) {
     const finalScore = Math.round((score / prepared.length) * 100);
+    const wrong = answers.filter((a) => !a.correct);
+    const tier =
+      finalScore >= 80
+        ? { emoji: '🎉', title: 'Luar biasa!', msg: 'Kamu sudah menguasai materi ini.', color: 'text-success', stroke: 'stroke-success' }
+        : finalScore >= 60
+        ? { emoji: '👍', title: 'Bagus!', msg: 'Sedikit lagi! Ulangi untuk hasil yang lebih baik.', color: 'text-accent', stroke: 'stroke-accent' }
+        : { emoji: '💪', title: 'Jangan menyerah!', msg: 'Baca materinya lagi lalu coba quiz sekali lagi.', color: 'text-primary', stroke: 'stroke-primary' };
+    const circumference = 2 * Math.PI * 52;
+    const isNewBest = bestBefore === undefined || finalScore > bestBefore;
+
     return (
-      <div className="bg-white rounded-xl p-8 shadow-lg text-center">
-        <div className="text-6xl mb-4">
-          {finalScore >= 80 ? '🎉' : finalScore >= 60 ? '👍' : '💪'}
+      <div ref={rootRef} className="card p-6 md:p-10 animate-pop scroll-mt-32">
+        <div className="text-center">
+          <div className="relative w-36 h-36 mx-auto mb-4">
+            <svg viewBox="0 0 120 120" className="w-full h-full -rotate-90" aria-hidden="true">
+              <circle cx="60" cy="60" r="52" fill="none" strokeWidth="10" className="stroke-surface-2" />
+              <circle
+                cx="60" cy="60" r="52" fill="none" strokeWidth="10" strokeLinecap="round"
+                className={`${tier.stroke} transition-all duration-1000`}
+                strokeDasharray={circumference}
+                strokeDashoffset={circumference * (1 - finalScore / 100)}
+              />
+            </svg>
+            <div className="absolute inset-0 flex flex-col items-center justify-center">
+              <span className={`text-3xl font-extrabold ${tier.color}`}>{finalScore}%</span>
+              <span className="text-xs text-muted">{score}/{prepared.length} benar</span>
+            </div>
+          </div>
+          <h3 className="text-2xl font-bold">
+            <span aria-hidden="true">{tier.emoji}</span> {tier.title}
+          </h3>
+          <p className="text-muted mt-1">{tier.msg}</p>
+          {isNewBest ? (
+            <p className="chip bg-accent/15 text-accent mt-3">★ Skor terbaik baru!</p>
+          ) : (
+            <p className="text-xs text-muted mt-3">Skor terbaikmu: {bestBefore}%</p>
+          )}
         </div>
-        <h3 className="text-2xl font-bold mb-2">Quiz Selesai!</h3>
-        <p className="text-4xl font-bold text-primary mb-4">{finalScore}%</p>
-        <p className="text-gray-600 mb-6">
-          {finalScore >= 80
-            ? 'Luar biasa! Kamu sudah menguasai materi ini!'
-            : finalScore >= 60
-            ? 'Bagus! Terus berlatih untuk hasil yang lebih baik!'
-            : 'Jangan menyerah! Coba pelajari materi lagi dan ulangi quiz.'}
-        </p>
-        <button
-          onClick={handleRestart}
-          className="bg-secondary text-white px-6 py-3 rounded-lg font-medium hover:bg-secondary/80 transition-colors"
-        >
-          Ulangi Quiz (acak ulang)
-        </button>
+
+        {wrong.length > 0 && (
+          <div className="mt-8">
+            <h4 className="font-semibold mb-3 text-sm uppercase tracking-wide text-muted">Yang perlu diulang</h4>
+            <ul className="space-y-2">
+              {wrong.map((a, i) => (
+                <li key={i} className="rounded-xl border border-line bg-surface-2/50 p-4">
+                  <p className="font-japanese font-medium">{a.question.question}</p>
+                  <p className="text-sm mt-1.5">
+                    <span className="text-danger line-through font-japanese">{a.question.options[a.selected]}</span>
+                    <span className="mx-2 text-muted">→</span>
+                    <span className="text-success font-semibold font-japanese">{a.question.options[a.question.correctIndex]}</span>
+                  </p>
+                  {a.question.explanation && <p className="text-sm text-muted mt-1">{a.question.explanation}</p>}
+                </li>
+              ))}
+            </ul>
+          </div>
+        )}
+
+        <div className="flex flex-col sm:flex-row gap-3 justify-center mt-8">
+          {nextHref && (
+            <a href={nextHref} className="btn-primary">
+              {nextTitle ? `Lanjut: ${nextTitle}` : 'Materi berikutnya'} <span aria-hidden="true">→</span>
+            </a>
+          )}
+          <button onClick={handleRestart} className="btn-ghost">↺ Ulangi quiz</button>
+        </div>
       </div>
     );
   }
 
+  const progressPct = ((current + (checked ? 1 : 0)) / prepared.length) * 100;
+
   return (
-    <div className="bg-white rounded-xl p-6 shadow-lg">
-      <div className="flex justify-between items-center mb-6">
-        <span className="text-sm text-gray-500">
-          Pertanyaan {current + 1} dari {prepared.length}
+    <div ref={rootRef} className="card p-5 sm:p-7 scroll-mt-32" onKeyDown={handleKeyDown}>
+      <div className="flex justify-between items-center mb-3 text-sm">
+        <span className="font-semibold">
+          Soal {current + 1} <span className="text-muted font-normal">dari {prepared.length}</span>
         </span>
-        <div className="flex gap-1">
-          {prepared.map((_, i) => (
-            <div
+        <span className="text-muted">
+          Benar: <span className="font-semibold text-success">{score}</span>
+        </span>
+      </div>
+      <div className="h-1.5 bg-surface-2 rounded-full overflow-hidden mb-6">
+        <div className="h-full bg-primary rounded-full transition-all duration-500" style={{ width: `${progressPct}%` }} />
+      </div>
+
+      <h3 key={`q-${current}-${attempt}`} className="text-xl sm:text-2xl font-semibold mb-6 font-japanese animate-fade-up">
+        {question.question}
+      </h3>
+
+      <div className="grid gap-3" role="radiogroup" aria-label="Pilihan jawaban">
+        {question.options.map((option, i) => {
+          const isSel = selected === i;
+          const isAns = i === question.correctIndex;
+          let style = 'border-line hover:border-primary/50 hover:bg-primary/5';
+          let letterStyle = 'bg-surface-2 text-muted';
+          if (checked && isAns) {
+            style = 'border-success bg-success/10';
+            letterStyle = 'bg-success text-white';
+          } else if (checked && isSel) {
+            style = 'border-danger bg-danger/10 animate-shake';
+            letterStyle = 'bg-danger text-white';
+          } else if (checked) {
+            style = 'border-line opacity-60';
+          } else if (isSel) {
+            style = 'border-primary bg-primary/10';
+            letterStyle = 'bg-primary text-white';
+          }
+          return (
+            <button
               key={i}
-              className={`w-2 h-2 rounded-full ${
-                i < current ? 'bg-secondary' : i === current ? 'bg-primary' : 'bg-gray-200'
-              }`}
-            />
-          ))}
-        </div>
+              data-option={i}
+              role="radio"
+              aria-checked={isSel}
+              onClick={() => handleSelect(i)}
+              disabled={checked}
+              className={`w-full flex items-center gap-3 text-left p-3.5 sm:p-4 rounded-xl border-2 transition-all font-japanese text-lg disabled:cursor-default ${style}`}
+            >
+              <span className={`grid place-items-center w-8 h-8 shrink-0 rounded-lg text-sm font-bold font-body transition-colors ${letterStyle}`}>
+                {checked && isAns ? '✓' : checked && isSel ? '✗' : LETTERS[i]}
+              </span>
+              <span className="flex-1">{option}</span>
+            </button>
+          );
+        })}
       </div>
 
-      <h3 className="text-xl font-medium mb-6 font-japanese">{question.question}</h3>
-
-      <div className="space-y-3">
-        {question.options.map((option, i) => (
-          <button
-            key={i}
-            onClick={() => handleSelect(i)}
-            disabled={showResult}
-            className={`w-full text-left p-4 rounded-lg border-2 transition-all font-japanese text-lg ${
-              showResult
-                ? i === question.correctIndex
-                  ? 'border-green-500 bg-green-50'
-                  : selected === i
-                  ? 'border-red-500 bg-red-50'
-                  : 'border-gray-200'
-                : selected === i
-                ? 'border-primary bg-primary/10'
-                : 'border-gray-200 hover:border-primary/50'
-            }`}
-          >
-            {option}
-          </button>
-        ))}
-      </div>
-
-      {showResult && (
-        <div className={`mt-4 p-4 rounded-lg ${isCorrect ? 'bg-green-50 text-green-700' : 'bg-red-50 text-red-700'}`}>
-          <p className="font-medium">{isCorrect ? '✓ Benar!' : '✗ Kurang tepat'}</p>
-          {question.explanation && <p className="mt-1 text-sm">{question.explanation}</p>}
+      {checked && (
+        <div
+          role="status"
+          className={`mt-5 p-4 rounded-xl border animate-fade-up ${
+            isCorrect ? 'bg-success/10 border-success/30' : 'bg-danger/10 border-danger/30'
+          }`}
+        >
+          <p className={`font-bold ${isCorrect ? 'text-success' : 'text-danger'}`}>
+            {isCorrect ? '✓ Benar! Hebat!' : '✗ Kurang tepat'}
+          </p>
+          {!isCorrect && (
+            <p className="text-sm mt-1">
+              Jawaban benar: <span className="font-semibold font-japanese">{question.options[question.correctIndex]}</span>
+            </p>
+          )}
+          {question.explanation && <p className="mt-1 text-sm text-muted">{question.explanation}</p>}
         </div>
       )}
 
-      <button
-        onClick={handleSubmit}
-        disabled={selected === null || showResult}
-        className={`mt-6 w-full py-3 rounded-lg font-medium transition-colors ${
-          selected === null || showResult
-            ? 'bg-gray-200 text-gray-400 cursor-not-allowed'
-            : 'bg-primary text-white hover:bg-primary/90'
-        }`}
-      >
-        {current < prepared.length - 1 ? 'Selanjutnya' : 'Selesai'}
-      </button>
+      {checked ? (
+        <button ref={nextBtnRef} onClick={handleNext} className="btn-primary w-full mt-6">
+          {isLast ? 'Lihat hasil' : 'Lanjut'} <span aria-hidden="true">→</span>
+        </button>
+      ) : (
+        <button onClick={handleCheck} disabled={selected === null} className="btn-secondary w-full mt-6">
+          Periksa jawaban
+        </button>
+      )}
+
+      <p className="hidden md:flex items-center justify-center gap-3 text-xs text-muted mt-4">
+        <span><kbd className="kbd">1</kbd>–<kbd className="kbd">{question.options.length}</kbd> pilih</span>
+        <span><kbd className="kbd">Enter</kbd> periksa / lanjut</span>
+      </p>
     </div>
   );
 }

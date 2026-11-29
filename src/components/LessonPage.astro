@@ -1,0 +1,195 @@
+---
+import BaseLayout from '../layouts/BaseLayout.astro';
+import Navigation from './Navigation.astro';
+import Quiz from './Quiz';
+import Flashcard from './Flashcard';
+import { getCollection, type CollectionEntry } from 'astro:content';
+import { toSlug } from '../utils/slug';
+import { CATEGORIES, difficultyLabel } from '../utils/categories';
+import type { Category } from '../types';
+
+interface Props {
+  category: Category;
+  entry: CollectionEntry<Category>;
+}
+
+const { category, entry } = Astro.props;
+const meta = CATEGORIES[category];
+const lessons = (await getCollection(category)).sort((a, b) => a.data.order - b.data.order);
+const lessonIndex = lessons.findIndex((l) => l.id === entry.id);
+const prevLesson = lessonIndex > 0 ? lessons[lessonIndex - 1] : null;
+const nextLesson = lessonIndex < lessons.length - 1 ? lessons[lessonIndex + 1] : null;
+
+const { Content } = await entry.render();
+const lessonSlug = `${category}/${toSlug(entry.id)}`;
+const [mainTitle, jpTitle] = entry.data.title.split(/\s+-\s+/);
+const difficulty = difficultyLabel(entry.data.difficulty);
+const flashcards = entry.data.flashcards ?? [];
+const quiz = entry.data.quiz ?? [];
+
+const sections = [
+  { id: 'materi', label: 'Materi', icon: '📖' },
+  ...(flashcards.length ? [{ id: 'flashcard', label: 'Flashcard', icon: '🎴' }] : []),
+  ...(quiz.length ? [{ id: 'quiz', label: 'Quiz', icon: '📝' }] : [])
+];
+
+const nextHref = nextLesson ? `/${category}/${toSlug(nextLesson.id)}` : `/${category}`;
+const nextTitle = nextLesson ? nextLesson.data.title.split(/\s+-\s+/)[0] : `Kembali ke ${meta.title}`;
+---
+
+<BaseLayout title={entry.data.title}>
+  <div class="fixed top-16 inset-x-0 h-0.5 z-40 pointer-events-none" aria-hidden="true">
+    <div id="read-progress" class="h-full bg-gradient-to-r from-primary to-accent origin-left scale-x-0 transition-transform duration-75"></div>
+  </div>
+
+  <nav class="text-sm text-muted mb-6 flex items-center flex-wrap gap-1.5" aria-label="Breadcrumb">
+    <a href="/" class="hover:text-primary">Beranda</a>
+    <span>/</span>
+    <a href={`/${category}`} class="hover:text-primary">{meta.title}</a>
+    <span>/</span>
+    <span class="text-ink font-medium truncate max-w-[12rem] sm:max-w-none">{mainTitle}</span>
+  </nav>
+
+  <header class="mb-6 animate-fade-up">
+    <div class="flex flex-wrap items-center gap-2 mb-3">
+      <span class:list={['chip', meta.softBg, meta.text]}>{meta.title}</span>
+      <span class="chip bg-surface-2 text-muted">Materi {lessonIndex + 1} dari {lessons.length}</span>
+      <span class:list={['chip', difficulty.cls]}>{difficulty.label}</span>
+      <span id="done-badge" class="chip bg-success text-white hidden">✓ Selesai</span>
+    </div>
+    <h1 class="text-3xl md:text-4xl font-extrabold tracking-tight">{mainTitle}</h1>
+    {jpTitle && <p class="font-japanese text-2xl md:text-3xl text-muted mt-1">{jpTitle}</p>}
+  </header>
+
+  {sections.length > 1 && (
+    <div class="sticky top-16 z-30 -mx-4 px-4 py-3 mb-6 bg-background/85 backdrop-blur-md border-b border-line/60">
+      <div class="flex gap-2 overflow-x-auto" role="tablist">
+        {sections.map((s, i) => (
+          <a
+            href={`#${s.id}`}
+            data-section-link={s.id}
+            class="shrink-0 inline-flex items-center gap-1.5 px-4 py-2 rounded-full text-sm font-semibold border border-line bg-surface text-muted hover:text-ink transition-colors data-[active=true]:bg-ink data-[active=true]:text-background data-[active=true]:border-ink"
+            data-active={i === 0 ? 'true' : 'false'}
+          >
+            <span aria-hidden="true">{s.icon}</span>{s.label}
+          </a>
+        ))}
+      </div>
+    </div>
+  )}
+
+  <section id="materi" data-section class="scroll-mt-32">
+    <p id="speak-hint" class="hidden text-sm text-muted mb-3 items-center gap-2">
+      <span aria-hidden="true">🔊</span> Ketuk huruf Jepang di tabel untuk mendengar pengucapannya.
+    </p>
+    <article class="card p-5 md:p-8 lesson-content">
+      <Content />
+    </article>
+  </section>
+
+  {flashcards.length > 0 && (
+    <section id="flashcard" data-section class="mt-12 scroll-mt-32">
+      <div class="mb-4">
+        <h2 class="text-2xl font-bold flex items-center gap-2"><span aria-hidden="true">🎴</span> Flashcard</h2>
+        <p class="text-muted text-sm mt-1">Tebak artinya, balik kartu, lalu tandai yang sudah kamu hafal.</p>
+      </div>
+      <Flashcard cards={flashcards} lessonSlug={lessonSlug} client:only="react" />
+    </section>
+  )}
+
+  {quiz.length > 0 && (
+    <section id="quiz" data-section class="mt-12 scroll-mt-32">
+      <div class="mb-4">
+        <h2 class="text-2xl font-bold flex items-center gap-2"><span aria-hidden="true">📝</span> Quiz</h2>
+        <p class="text-muted text-sm mt-1">Selesaikan quiz untuk menandai materi ini sebagai selesai.</p>
+      </div>
+      <Quiz questions={quiz} lessonSlug={lessonSlug} nextHref={nextHref} nextTitle={nextTitle} client:only="react" />
+    </section>
+  )}
+
+  <Navigation
+    prev={prevLesson ? { slug: toSlug(prevLesson.id), title: prevLesson.data.title } : undefined}
+    next={nextLesson ? { slug: toSlug(nextLesson.id), title: nextLesson.data.title } : undefined}
+    category={category}
+  />
+
+  <div id="lesson-meta" data-slug={lessonSlug} hidden></div>
+</BaseLayout>
+
+<script>
+  import { getProgress, setLastVisited, speakJapanese, hasJapanese, PROGRESS_EVENT } from '../utils/storage';
+
+  const slug = document.getElementById('lesson-meta')?.dataset.slug ?? '';
+  setLastVisited(slug);
+
+  // Badge selesai
+  const badge = document.getElementById('done-badge');
+  const syncBadge = () => {
+    const done = getProgress().completedLessons.includes(slug);
+    badge?.classList.toggle('hidden', !done);
+  };
+  syncBadge();
+  window.addEventListener(PROGRESS_EVENT, syncBadge);
+
+  // Tabel: bungkus agar bisa di-scroll di HP + sel Jepang bisa diucapkan
+  const content = document.querySelector('.lesson-content');
+  const canSpeak = 'speechSynthesis' in window;
+  let speakable = 0;
+  content?.querySelectorAll('table').forEach((table) => {
+    const wrap = document.createElement('div');
+    wrap.className = 'table-wrap';
+    table.parentNode?.insertBefore(wrap, table);
+    wrap.appendChild(table);
+
+    if (!canSpeak) return;
+    table.querySelectorAll<HTMLTableCellElement>('td').forEach((td) => {
+      const text = td.textContent?.trim() ?? '';
+      if (!hasJapanese(text) || text.length > 24) return;
+      td.classList.add('speakable');
+      td.tabIndex = 0;
+      td.title = 'Dengarkan pengucapan';
+      td.setAttribute('role', 'button');
+      const speak = () => speakJapanese(text);
+      td.addEventListener('click', speak);
+      td.addEventListener('keydown', (e) => {
+        if (e.key === 'Enter' || e.key === ' ') {
+          e.preventDefault();
+          speak();
+        }
+      });
+      speakable++;
+    });
+  });
+  if (speakable > 0) {
+    const hint = document.getElementById('speak-hint');
+    hint?.classList.remove('hidden');
+    hint?.classList.add('flex');
+  }
+
+  // Progress baca
+  const bar = document.getElementById('read-progress');
+  const onScroll = () => {
+    const h = document.documentElement;
+    const max = h.scrollHeight - h.clientHeight;
+    const ratio = max > 0 ? Math.min(1, h.scrollTop / max) : 0;
+    if (bar) bar.style.transform = `scaleX(${ratio})`;
+  };
+  window.addEventListener('scroll', onScroll, { passive: true });
+  onScroll();
+
+  // Tab section aktif
+  const links = document.querySelectorAll<HTMLElement>('[data-section-link]');
+  if (links.length) {
+    const setActive = (id: string) =>
+      links.forEach((l) => (l.dataset.active = String(l.dataset.sectionLink === id)));
+    const observer = new IntersectionObserver(
+      (entries) => {
+        entries.forEach((entry) => {
+          if (entry.isIntersecting) setActive(entry.target.id);
+        });
+      },
+      { rootMargin: '-40% 0px -55% 0px' }
+    );
+    document.querySelectorAll('[data-section]').forEach((s) => observer.observe(s));
+  }
+</script>

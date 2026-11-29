@@ -1,88 +1,167 @@
 ---
 import BaseLayout from '../layouts/BaseLayout.astro';
+import Progress from '../components/Progress.astro';
+import { getCollection } from 'astro:content';
+import { toSlug } from '../utils/slug';
+import { CATEGORIES, CATEGORY_ORDER } from '../utils/categories';
 
-const categories = [
-  {
-    title: 'Hiragana',
-    description: 'Pelajari huruf dasar Jepang untuk menulis kata-kata asli Jepang',
-    icon: 'あ',
-    href: '/hiragana',
-    color: 'from-red-400 to-pink-500'
-  },
-  {
-    title: 'Katakana',
-    description: 'Pelajari huruf untuk menulis kata serapan dari bahasa asing',
-    icon: 'ア',
-    href: '/katakana',
-    color: 'from-blue-400 to-cyan-500'
-  },
-  {
-    title: 'Kosakata',
-    description: 'Perluas kosa kata bahasa Jepangmu dengan kata-kata sehari-hari',
-    icon: '📚',
-    href: '/kosakata',
-    color: 'from-green-400 to-emerald-500'
-  },
-  {
-    title: 'Grammar',
-    description: 'Pahami struktur kalimat dan tata bahasa dasar Jepang',
-    icon: '📝',
-    href: '/grammar',
-    color: 'from-purple-400 to-violet-500'
-  }
+const collections = await Promise.all(CATEGORY_ORDER.map((c) => getCollection(c)));
+const counts = Object.fromEntries(CATEGORY_ORDER.map((c, i) => [c, collections[i].length]));
+const total = collections.reduce((n, c) => n + c.length, 0);
+
+const lessonIndex = Object.fromEntries(
+  collections.flat().map((l) => [
+    `${l.collection}/${toSlug(l.id)}`,
+    { title: l.data.title.split(/\s+-\s+/)[0], href: `/${l.collection}/${toSlug(l.id)}`, category: CATEGORIES[l.collection].title }
+  ])
+);
+
+const kana = ['あ', 'い', 'う', 'え', 'お', 'か', 'き', 'く', 'け', 'こ', 'さ', 'し', 'す', 'せ', 'そ'];
+const romaji = ['a', 'i', 'u', 'e', 'o', 'ka', 'ki', 'ku', 'ke', 'ko', 'sa', 'shi', 'su', 'se', 'so'];
+
+const steps = [
+  { icon: '📖', title: 'Baca materi', desc: 'Penjelasan singkat dengan tabel, contoh kata, dan suara pengucapan.' },
+  { icon: '🎴', title: 'Hafalkan dengan flashcard', desc: 'Balik kartu, dengarkan, lalu tandai yang sudah hafal.' },
+  { icon: '📝', title: 'Uji dengan quiz', desc: 'Selesaikan quiz untuk mencatat progress dan skor terbaikmu.' }
 ];
 ---
 
-<BaseLayout title="Home">
-  <div class="text-center mb-12">
-    <h1 class="text-4xl md:text-5xl font-bold mb-4">
-      Selamat Datang di <span class="text-primary font-japanese">Basic Nihonggo</span>
-    </h1>
-    <p class="text-xl text-gray-600 max-w-2xl mx-auto">
-      Belajar bahasa Jepang dari nol dengan cara yang mudah dan menyenangkan.
-      Mulai dari huruf dasar hingga percakapan sederhana!
-    </p>
-  </div>
-
-  <div class="grid md:grid-cols-2 gap-6 mb-12">
-    {categories.map(cat => (
-      <a
-        href={cat.href}
-        class="group bg-white rounded-xl p-6 shadow-sm hover:shadow-lg transition-all border-2 border-transparent hover:border-primary"
-      >
-        <div class={`inline-flex items-center justify-center w-16 h-16 rounded-xl bg-gradient-to-br ${cat.color} text-white text-3xl font-japanese mb-4`}>
-          {cat.icon}
-        </div>
-        <h2 class="text-xl font-bold mb-2 group-hover:text-primary transition-colors">{cat.title}</h2>
-        <p class="text-gray-600">{cat.description}</p>
-      </a>
-    ))}
-  </div>
-
-  <div class="bg-white rounded-xl p-8 shadow-sm">
-    <h2 class="text-2xl font-bold mb-6 text-center">Cara Belajar</h2>
-    <div class="grid md:grid-cols-3 gap-6">
-      <div class="text-center">
-        <div class="w-12 h-12 bg-primary/10 rounded-full flex items-center justify-center text-primary text-xl font-bold mx-auto mb-3">1</div>
-        <h3 class="font-medium mb-2">Baca Materi</h3>
-        <p class="text-sm text-gray-600">Pelajari materi dengan contoh dan penjelasan yang mudah dipahami</p>
-      </div>
-      <div class="text-center">
-        <div class="w-12 h-12 bg-secondary/10 rounded-full flex items-center justify-center text-secondary text-xl font-bold mx-auto mb-3">2</div>
-        <h3 class="font-medium mb-2">Latihan Flashcard</h3>
-        <p class="text-sm text-gray-600">Hafalkan dengan kartu interaktif yang bisa dibalik</p>
-      </div>
-      <div class="text-center">
-        <div class="w-12 h-12 bg-accent/30 rounded-full flex items-center justify-center text-yellow-600 text-xl font-bold mx-auto mb-3">3</div>
-        <h3 class="font-medium mb-2">Uji dengan Quiz</h3>
-        <p class="text-sm text-gray-600">Cek pemahamanmu dengan quiz pilihan ganda</p>
+<BaseLayout title="Beranda">
+  <!-- Hero -->
+  <section class="grid md:grid-cols-[1.15fr_1fr] gap-8 md:gap-12 items-center mb-14 animate-fade-up">
+    <div>
+      <p class="chip bg-primary/10 text-primary mb-4">
+        <span class="font-japanese">はじめまして</span> · Gratis & tanpa login
+      </p>
+      <h1 class="text-4xl md:text-5xl font-extrabold tracking-tight leading-[1.1]">
+        Belajar bahasa Jepang<br />
+        <span class="bg-gradient-to-r from-primary to-accent bg-clip-text text-transparent">dari nol, selangkah demi selangkah.</span>
+      </h1>
+      <p class="text-lg text-muted mt-5 max-w-xl">
+        Mulai dari huruf Hiragana & Katakana, lanjut ke kosakata dan tata bahasa dasar —
+        lengkap dengan flashcard dan quiz interaktif.
+      </p>
+      <div class="flex flex-col sm:flex-row gap-3 mt-8">
+        <a href="/hiragana" id="hero-cta" class="btn-primary text-base">
+          <span data-cta-label>Mulai dari Hiragana</span> <span aria-hidden="true">→</span>
+        </a>
+        <a href="#kategori" class="btn-ghost text-base">Lihat semua materi</a>
       </div>
     </div>
-  </div>
 
-  <div class="mt-12 text-center">
-    <a href="/progress" class="inline-flex items-center gap-2 bg-secondary text-white px-6 py-3 rounded-lg font-medium hover:bg-secondary/80 transition-colors">
-      📊 Lihat Progress Belajar
-    </a>
-  </div>
+    <div class="relative card p-5 overflow-hidden" aria-label="Contoh huruf hiragana">
+      <div class="absolute inset-0 bg-pattern opacity-70"></div>
+      <div class="relative grid grid-cols-5 gap-2">
+        {kana.map((k, i) => (
+          <div class="group aspect-square rounded-xl bg-surface border border-line flex flex-col items-center justify-center hover:border-primary hover:-translate-y-0.5 hover:shadow-soft transition-all">
+            <span class="font-japanese text-2xl sm:text-3xl font-medium group-hover:text-primary transition-colors">{k}</span>
+            <span class="text-[10px] text-muted">{romaji[i]}</span>
+          </div>
+        ))}
+      </div>
+      <p class="relative text-xs text-muted text-center mt-4">Baris あ · か · さ — 15 huruf pertamamu</p>
+    </div>
+  </section>
+
+  <!-- Lanjutkan belajar (diisi klien) -->
+  <section id="continue-card" class="hidden mb-14" data-lessons={JSON.stringify(lessonIndex)}>
+    <div class="card p-5 md:p-6 grid md:grid-cols-[1fr_1.2fr] gap-5 md:items-center">
+      <div class="flex items-center gap-4">
+        <div class="grid place-items-center w-12 h-12 shrink-0 rounded-2xl bg-secondary/10 text-secondary text-2xl" aria-hidden="true">⏯</div>
+        <div class="min-w-0">
+          <p class="text-sm text-muted">Terakhir dipelajari · <span data-continue-cat></span></p>
+          <a href="#" data-continue-link class="font-bold text-lg hover:text-primary truncate block"></a>
+        </div>
+      </div>
+      <div class="grid sm:grid-cols-[1fr_auto] gap-4 sm:items-end">
+        <Progress completed={0} total={total} label="Progress keseluruhan" />
+        <a href="#" data-continue-btn class="btn-secondary">Lanjutkan →</a>
+      </div>
+    </div>
+  </section>
+
+  <!-- Kategori -->
+  <section id="kategori" class="scroll-mt-24 mb-16">
+    <div class="flex items-end justify-between mb-5">
+      <div>
+        <h2 class="text-2xl font-bold">Pilih materi</h2>
+        <p class="text-muted text-sm mt-1">Disarankan belajar berurutan dari kiri atas.</p>
+      </div>
+      <span class="text-sm text-muted hidden sm:block">{total} materi</span>
+    </div>
+
+    <div class="grid sm:grid-cols-2 gap-4">
+      {CATEGORY_ORDER.map((key, i) => {
+        const cat = CATEGORIES[key];
+        return (
+          <a href={`/${key}`} class="group card card-hover relative overflow-hidden p-6 animate-fade-up" style={`animation-delay:${i * 60}ms`}>
+            <div
+              class="absolute -right-4 -bottom-8 font-japanese font-bold text-[8rem] leading-none opacity-[0.06] group-hover:opacity-[0.1] transition-opacity select-none pointer-events-none"
+              aria-hidden="true"
+            >
+              {cat.icon}
+            </div>
+            <div class="relative">
+              <div class="flex items-start justify-between mb-4">
+                <div class:list={['grid place-items-center w-14 h-14 rounded-2xl text-white text-3xl font-japanese shadow-sm bg-gradient-to-br', cat.gradient]}>
+                  {cat.icon}
+                </div>
+                <span class:list={['chip', cat.softBg, cat.text]}>
+                  {String(i + 1).padStart(2, '0')} · {cat.tagline}
+                </span>
+              </div>
+              <h3 class="text-xl font-bold group-hover:text-primary transition-colors">{cat.title}</h3>
+              <p class="text-muted text-sm mt-1 mb-5 min-h-[2.5rem]">{cat.description}</p>
+              <Progress completed={0} total={counts[key]} category={key} label="" barClass={cat.bg} />
+            </div>
+          </a>
+        );
+      })}
+    </div>
+  </section>
+
+  <!-- Cara belajar -->
+  <section class="card p-6 md:p-10">
+    <h2 class="text-2xl font-bold text-center">Cara belajar</h2>
+    <p class="text-muted text-center text-sm mt-1 mb-8">Tiga langkah untuk setiap materi</p>
+    <ol class="grid md:grid-cols-3 gap-6 md:gap-4">
+      {steps.map((s, i) => (
+        <li class="relative text-center px-2">
+          <div class="relative inline-grid place-items-center w-14 h-14 rounded-2xl bg-surface-2 text-2xl mb-3" aria-hidden="true">
+            {s.icon}
+            <span class="absolute -top-2 -right-2 grid place-items-center w-6 h-6 rounded-full bg-primary text-white text-xs font-bold">{i + 1}</span>
+          </div>
+          <h3 class="font-semibold mb-1">{s.title}</h3>
+          <p class="text-sm text-muted">{s.desc}</p>
+        </li>
+      ))}
+    </ol>
+  </section>
 </BaseLayout>
+
+<script>
+  import { getProgress } from '../utils/storage';
+
+  const section = document.getElementById('continue-card');
+  const lessons: Record<string, { title: string; href: string; category: string }> = JSON.parse(
+    section?.dataset.lessons || '{}'
+  );
+  const { lastVisited, completedLessons } = getProgress();
+  const last = lessons[lastVisited];
+
+  if (section && last) {
+    section.classList.remove('hidden');
+    section.querySelector('[data-continue-cat]')!.textContent = last.category;
+    const link = section.querySelector<HTMLAnchorElement>('[data-continue-link]')!;
+    link.textContent = last.title;
+    link.href = last.href;
+    section.querySelector<HTMLAnchorElement>('[data-continue-btn]')!.href = last.href;
+
+    const cta = document.getElementById('hero-cta') as HTMLAnchorElement | null;
+    const label = cta?.querySelector('[data-cta-label]');
+    if (cta && label) {
+      cta.href = last.href;
+      label.textContent = completedLessons.length > 0 ? 'Lanjutkan belajar' : 'Lanjutkan materi';
+    }
+  }
+</script>

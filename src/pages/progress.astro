@@ -2,96 +2,174 @@
 import BaseLayout from '../layouts/BaseLayout.astro';
 import Progress from '../components/Progress.astro';
 import { getCollection } from 'astro:content';
+import { toSlug } from '../utils/slug';
+import { CATEGORIES, CATEGORY_ORDER } from '../utils/categories';
 
-const collections = await Promise.all([
-  getCollection('hiragana'),
-  getCollection('katakana'),
-  getCollection('kosakata'),
-  getCollection('grammar')
-]);
+const collections = await Promise.all(CATEGORY_ORDER.map((c) => getCollection(c)));
+const totalLessons = collections.reduce((n, c) => n + c.length, 0);
 
-const allLessons = collections.flat();
-const totalLessons = allLessons.length;
+const lessonIndex = Object.fromEntries(
+  collections.flat().map((l) => [
+    `${l.collection}/${toSlug(l.id)}`,
+    {
+      title: l.data.title.split(/\s+-\s+/)[0],
+      href: `/${l.collection}/${toSlug(l.id)}`,
+      category: l.collection
+    }
+  ])
+);
+const catMeta = Object.fromEntries(CATEGORY_ORDER.map((c) => [c, { title: CATEGORIES[c].title, icon: CATEGORIES[c].icon }]));
 ---
 
 <BaseLayout title="Progress">
-  <h1 class="text-3xl font-bold mb-8">📊 Progress Belajar</h1>
+  <header class="mb-8 animate-fade-up">
+    <h1 class="text-3xl md:text-4xl font-extrabold tracking-tight">Progress Belajar</h1>
+    <p class="text-muted mt-1">Tersimpan otomatis di browser ini. <span class="font-japanese">がんばって!</span></p>
+  </header>
 
-  <div class="bg-white rounded-xl p-6 shadow-sm mb-8">
-    <Progress completed={0} total={totalLessons} />
-  </div>
-
-  <div class="grid md:grid-cols-2 gap-6">
-    <div class="bg-white rounded-xl p-6 shadow-sm">
-      <h2 class="text-xl font-bold mb-4 flex items-center gap-2">
-        <span class="text-2xl">あ</span> Hiragana
-      </h2>
-      <Progress completed={0} total={collections[0].length} category="hiragana" />
+  <!-- Ringkasan -->
+  <section class="grid grid-cols-2 md:grid-cols-4 gap-3 mb-6">
+    <div class="card p-4 col-span-2 md:col-span-2 flex items-center gap-5">
+      <div class="relative w-24 h-24 shrink-0">
+        <svg viewBox="0 0 120 120" class="w-full h-full -rotate-90" aria-hidden="true">
+          <circle cx="60" cy="60" r="50" fill="none" stroke-width="12" class="stroke-surface-2" />
+          <circle id="ring" cx="60" cy="60" r="50" fill="none" stroke-width="12" stroke-linecap="round" class="stroke-primary transition-all duration-1000" stroke-dasharray="314.16" stroke-dashoffset="314.16" />
+        </svg>
+        <div class="absolute inset-0 grid place-items-center">
+          <span id="stat-pct" class="text-xl font-extrabold">0%</span>
+        </div>
+      </div>
+      <div>
+        <p class="text-sm text-muted">Materi selesai</p>
+        <p class="text-2xl font-extrabold"><span id="stat-done">0</span><span class="text-muted text-lg font-semibold">/{totalLessons}</span></p>
+        <p id="stat-msg" class="text-sm text-muted mt-1">Ayo mulai materi pertamamu!</p>
+      </div>
     </div>
-
-    <div class="bg-white rounded-xl p-6 shadow-sm">
-      <h2 class="text-xl font-bold mb-4 flex items-center gap-2">
-        <span class="text-2xl">ア</span> Katakana
-      </h2>
-      <Progress completed={0} total={collections[1].length} category="katakana" />
+    <div class="card p-4">
+      <p class="text-sm text-muted">Quiz dikerjakan</p>
+      <p id="stat-quiz" class="text-3xl font-extrabold mt-1">0</p>
     </div>
-
-    <div class="bg-white rounded-xl p-6 shadow-sm">
-      <h2 class="text-xl font-bold mb-4 flex items-center gap-2">
-        <span class="text-2xl">📚</span> Kosakata
-      </h2>
-      <Progress completed={0} total={collections[2].length} category="kosakata" />
+    <div class="card p-4">
+      <p class="text-sm text-muted">Rata-rata skor</p>
+      <p id="stat-avg" class="text-3xl font-extrabold mt-1">–</p>
     </div>
+  </section>
 
-    <div class="bg-white rounded-xl p-6 shadow-sm">
-      <h2 class="text-xl font-bold mb-4 flex items-center gap-2">
-        <span class="text-2xl">📝</span> Grammar
-      </h2>
-      <Progress completed={0} total={collections[3].length} category="grammar" />
+  <!-- Per kategori -->
+  <section class="grid sm:grid-cols-2 gap-3 mb-6">
+    {CATEGORY_ORDER.map((key, i) => {
+      const cat = CATEGORIES[key];
+      return (
+        <a href={`/${key}`} class="group card card-hover p-5">
+          <div class="flex items-center gap-3 mb-4">
+            <div class:list={['grid place-items-center w-10 h-10 rounded-xl text-white text-xl font-japanese bg-gradient-to-br', cat.gradient]}>{cat.icon}</div>
+            <h2 class="font-bold text-lg group-hover:text-primary transition-colors">{cat.title}</h2>
+            <span class="ml-auto text-muted group-hover:text-primary" aria-hidden="true">→</span>
+          </div>
+          <Progress completed={0} total={collections[i].length} category={key} label="" barClass={cat.bg} />
+        </a>
+      );
+    })}
+  </section>
+
+  <!-- Skor quiz -->
+  <section class="card p-5 md:p-6" data-lessons={JSON.stringify(lessonIndex)} data-cats={JSON.stringify(catMeta)} id="scores-section">
+    <div class="flex items-center justify-between mb-4">
+      <h2 class="text-lg font-bold">Skor Quiz</h2>
+      <span class="text-xs text-muted">Skor terbaik per materi</span>
     </div>
-  </div>
-
-  <div class="mt-8 bg-white rounded-xl p-6 shadow-sm">
-    <h2 class="text-xl font-bold mb-4">Skor Quiz</h2>
-    <div id="quiz-scores" class="space-y-2">
-      <p class="text-gray-500">Belum ada quiz yang diselesaikan</p>
+    <div id="quiz-scores">
+      <div class="text-center py-10">
+        <div class="text-4xl mb-3" aria-hidden="true">📝</div>
+        <p class="font-semibold">Belum ada quiz yang diselesaikan</p>
+        <p class="text-sm text-muted mt-1 mb-5">Selesaikan quiz di akhir setiap materi untuk melihat skormu di sini.</p>
+        <a href="/hiragana" class="btn-primary">Mulai dari Hiragana →</a>
+      </div>
     </div>
-  </div>
+  </section>
 
-  <div class="mt-8 text-center">
-    <button
-      id="reset-btn"
-      class="text-red-500 hover:text-red-600 text-sm underline"
-    >
-      Reset Semua Progress
+  <div class="mt-10 text-center">
+    <button id="reset-btn" type="button" class="text-sm text-muted hover:text-danger underline underline-offset-4 transition-colors">
+      Reset semua progress
     </button>
   </div>
+
+  <dialog id="reset-dialog" class="card p-0 backdrop:bg-black/50 backdrop:backdrop-blur-sm max-w-sm w-[calc(100%-2rem)] text-ink">
+    <form method="dialog" class="p-6">
+      <div class="text-3xl mb-2" aria-hidden="true">⚠️</div>
+      <h3 class="text-lg font-bold">Reset semua progress?</h3>
+      <p class="text-sm text-muted mt-1">Materi selesai dan skor quiz akan dihapus dari perangkat ini. Tindakan ini tidak bisa dibatalkan.</p>
+      <div class="grid grid-cols-2 gap-2 mt-6">
+        <button value="cancel" class="btn-ghost">Batal</button>
+        <button value="confirm" class="btn bg-danger text-white hover:bg-danger/90">Ya, reset</button>
+      </div>
+    </form>
+  </dialog>
 </BaseLayout>
 
 <script>
-  import { getProgress, resetProgress } from '../utils/storage';
+  import { getProgress, resetProgress, PROGRESS_EVENT } from '../utils/storage';
 
-  function updateProgressUI() {
-    const progress = getProgress();
-    const scoresContainer = document.getElementById('quiz-scores');
+  type LessonInfo = { title: string; href: string; category: string };
+  const section = document.getElementById('scores-section')!;
+  const lessons: Record<string, LessonInfo> = JSON.parse(section.dataset.lessons || '{}');
+  const cats: Record<string, { title: string; icon: string }> = JSON.parse(section.dataset.cats || '{}');
+  const total = Object.keys(lessons).length;
+  const scoresContainer = document.getElementById('quiz-scores')!;
+  const emptyState = scoresContainer.innerHTML;
 
-    if (Object.keys(progress.quizScores).length > 0 && scoresContainer) {
-      scoresContainer.innerHTML = Object.entries(progress.quizScores)
-        .map(([slug, score]) => `
-          <div class="flex justify-between items-center p-2 bg-gray-50 rounded">
-            <span class="text-sm">${slug.replace('/', ' · ')}</span>
-            <span class="font-bold ${score >= 80 ? 'text-green-500' : score >= 60 ? 'text-yellow-500' : 'text-red-500'}">${score}%</span>
-          </div>
-        `).join('');
+  const escape = (s: string) =>
+    s.replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]!);
+
+  function render() {
+    const { completedLessons, quizScores } = getProgress();
+    const done = completedLessons.filter((s) => lessons[s]).length;
+    const pct = total ? Math.round((done / total) * 100) : 0;
+
+    document.getElementById('stat-done')!.textContent = String(done);
+    document.getElementById('stat-pct')!.textContent = `${pct}%`;
+    document.getElementById('ring')!.setAttribute('stroke-dashoffset', String(314.16 * (1 - pct / 100)));
+    document.getElementById('stat-msg')!.textContent =
+      pct === 100 ? 'Semua materi selesai! すごい！' : pct >= 50 ? 'Lebih dari setengah jalan!' : done > 0 ? 'Awal yang bagus, lanjutkan!' : 'Ayo mulai materi pertamamu!';
+
+    const entries = Object.entries(quizScores).filter(([slug]) => lessons[slug]);
+    document.getElementById('stat-quiz')!.textContent = String(entries.length);
+    document.getElementById('stat-avg')!.textContent = entries.length
+      ? `${Math.round(entries.reduce((n, [, s]) => n + s, 0) / entries.length)}%`
+      : '–';
+
+    if (entries.length === 0) {
+      scoresContainer.innerHTML = emptyState;
+      return;
     }
 
-    document.getElementById('reset-btn')?.addEventListener('click', () => {
-      if (confirm('Yakin ingin menghapus semua progress?')) {
-        resetProgress();
-        location.reload();
-      }
-    });
+    entries.sort(([a], [b]) => Object.keys(lessons).indexOf(a) - Object.keys(lessons).indexOf(b));
+    scoresContainer.innerHTML = `<ul class="divide-y divide-line">${entries
+      .map(([slug, score]) => {
+        const l = lessons[slug];
+        const c = cats[l.category];
+        const color = score >= 80 ? 'text-success bg-success/10' : score >= 60 ? 'text-accent bg-accent/15' : 'text-danger bg-danger/10';
+        return `
+          <li>
+            <a href="${l.href}" class="flex items-center gap-3 py-3 group">
+              <span class="grid place-items-center w-9 h-9 rounded-lg bg-surface-2 font-japanese shrink-0">${escape(c.icon)}</span>
+              <span class="min-w-0 flex-1">
+                <span class="block font-medium truncate group-hover:text-primary transition-colors">${escape(l.title)}</span>
+                <span class="block text-xs text-muted">${escape(c.title)}</span>
+              </span>
+              <span class="chip ${color} text-sm">${score}%</span>
+            </a>
+          </li>`;
+      })
+      .join('')}</ul>`;
   }
 
-  updateProgressUI();
+  render();
+  window.addEventListener(PROGRESS_EVENT, render);
+
+  const dialog = document.getElementById('reset-dialog') as HTMLDialogElement;
+  document.getElementById('reset-btn')?.addEventListener('click', () => dialog.showModal());
+  dialog.addEventListener('close', () => {
+    if (dialog.returnValue === 'confirm') resetProgress();
+  });
 </script>

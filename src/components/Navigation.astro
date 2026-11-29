@@ -6,26 +6,35 @@ interface Props {
 }
 
 const { prev, next, category } = Astro.props;
+const short = (t: string) => t.split(/\s+-\s+/)[0];
 ---
 
-<div class="flex justify-between items-center mt-12 pt-8 border-t">
+<nav class="grid grid-cols-2 gap-3 mt-14 pt-8 border-t border-line" aria-label="Navigasi materi">
   {prev ? (
-    <a href={`/${category}/${prev.slug}`} class="flex items-center gap-2 text-gray-600 hover:text-primary transition-colors">
-      <span>←</span>
-      <div class="text-left">
-        <div class="text-xs text-gray-400">Sebelumnya</div>
-        <div class="font-medium">{prev.title}</div>
+    <a href={`/${category}/${prev.slug}`} class="group card card-hover p-4 flex items-center gap-3">
+      <span class="text-muted group-hover:text-primary group-hover:-translate-x-0.5 transition-all" aria-hidden="true">←</span>
+      <div class="min-w-0">
+        <div class="text-xs text-muted">Sebelumnya</div>
+        <div class="font-semibold truncate">{short(prev.title)}</div>
       </div>
     </a>
   ) : <div></div>}
 
   {next ? (
-    <a href={`/${category}/${next.slug}`} class="flex items-center gap-2 text-gray-600 hover:text-primary transition-colors">
-      <div class="text-right">
-        <div class="text-xs text-gray-400">Selanjutnya</div>
-        <div class="font-medium">{next.title}</div>
+    <a href={`/${category}/${next.slug}`} class="group card card-hover p-4 flex items-center justify-end gap-3 text-right">
+      <div class="min-w-0">
+        <div class="text-xs text-muted">Selanjutnya</div>
+        <div class="font-semibold truncate">{short(next.title)}</div>
       </div>
-      <span>→</span>
+      <span class="text-muted group-hover:text-primary group-hover:translate-x-0.5 transition-all" aria-hidden="true">→</span>
     </a>
-  ) : <div></div>}
-</div>
+  ) : (
+    <a href={`/${category}`} class="group card card-hover p-4 flex items-center justify-end gap-3 text-right">
+      <div class="min-w-0">
+        <div class="text-xs text-muted">Bab selesai</div>
+        <div class="font-semibold truncate">Kembali ke daftar</div>
+      </div>
+      <span class="text-muted group-hover:text-primary transition-all" aria-hidden="true">↺</span>
+    </a>
+  )}
+</nav>
