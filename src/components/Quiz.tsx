@@ -7,7 +7,10 @@ interface QuizProps {
   lessonSlug: string;
 }
 
-interface PreparedQuestion extends QuizQuestion {
+interface PreparedQuestion {
+  question: string;
+  explanation?: string;
+  options: string[];
   correctIndex: number;
 }
 
@@ -22,12 +25,14 @@ function shuffle<T>(arr: T[]): T[] {
 
 function prepareQuestions(questions: QuizQuestion[]): PreparedQuestion[] {
   return shuffle(questions).map((q) => {
-    const correctAnswer = q.options[q.answer];
-    const options = shuffle(q.options);
+    const options = shuffle(
+      q.options.map((text, index) => ({ text, correct: index === q.answer }))
+    );
     return {
-      ...q,
-      options,
-      correctIndex: options.indexOf(correctAnswer)
+      question: q.question,
+      explanation: q.explanation,
+      options: options.map((o) => o.text),
+      correctIndex: options.findIndex((o) => o.correct)
     };
   });
 }
@@ -39,11 +44,11 @@ export default function Quiz({ questions, lessonSlug }: QuizProps) {
   const [score, setScore] = useState(0);
   const [completed, setCompleted] = useState(false);
   const [prepared, setPrepared] = useState<PreparedQuestion[]>([]);
-  const [key, setKey] = useState(0);
+  const [attempt, setAttempt] = useState(0);
 
   useEffect(() => {
     setPrepared(prepareQuestions(questions));
-  }, [questions, key]);
+  }, [questions, attempt]);
 
   const question = prepared[current];
   const isCorrect = selected !== null && question && selected === question.correctIndex;
@@ -80,7 +85,7 @@ export default function Quiz({ questions, lessonSlug }: QuizProps) {
     setShowResult(false);
     setScore(0);
     setCompleted(false);
-    setKey((k) => k + 1);
+    setAttempt((a) => a + 1);
   };
 
   if (prepared.length === 0) return null;
@@ -105,7 +110,7 @@ export default function Quiz({ questions, lessonSlug }: QuizProps) {
           onClick={handleRestart}
           className="bg-secondary text-white px-6 py-3 rounded-lg font-medium hover:bg-secondary/80 transition-colors"
         >
-          Ulangi Quiz
+          Ulangi Quiz (acak ulang)
         </button>
       </div>
     );

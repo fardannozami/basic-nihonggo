@@ -43,14 +43,14 @@ const lessonSlug = `kosakata/${toSlug(entry.id)}`;
   {entry.data.flashcards && entry.data.flashcards.length > 0 && (
     <section class="mt-12">
       <h2 class="text-2xl font-bold mb-6">🎴 Flashcard</h2>
-      <Flashcard cards={entry.data.flashcards} lessonSlug={lessonSlug} client:load />
+      <Flashcard cards={entry.data.flashcards} lessonSlug={lessonSlug} client:only="react" />
     </section>
   )}
 
   {entry.data.quiz && entry.data.quiz.length > 0 && (
     <section class="mt-12">
       <h2 class="text-2xl font-bold mb-6">📝 Quiz</h2>
-      <Quiz questions={entry.data.quiz} lessonSlug={lessonSlug} client:load />
+      <Quiz questions={entry.data.quiz} lessonSlug={lessonSlug} client:only="react" />
     </section>
   )}
 

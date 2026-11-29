@@ -6,6 +6,15 @@ interface FlashcardProps {
   lessonSlug: string;
 }
 
+function shuffle<T>(arr: T[]): T[] {
+  const copy = [...arr];
+  for (let i = copy.length - 1; i > 0; i--) {
+    const j = Math.floor(Math.random() * (i + 1));
+    [copy[i], copy[j]] = [copy[j], copy[i]];
+  }
+  return copy;
+}
+
 export default function Flashcard({ cards }: FlashcardProps) {
   const [current, setCurrent] = useState(0);
   const [isFlipped, setIsFlipped] = useState(false);
@@ -14,7 +23,9 @@ export default function Flashcard({ cards }: FlashcardProps) {
   const [showMastered, setShowMastered] = useState(false);
 
   useEffect(() => {
-    setShuffledCards([...cards].sort(() => Math.random() - 0.5));
+    setShuffledCards(shuffle(cards));
+    setCurrent(0);
+    setIsFlipped(false);
   }, [cards]);
 
   const handleFlip = () => {
@@ -46,7 +57,7 @@ export default function Flashcard({ cards }: FlashcardProps) {
   };
 
   const handleShuffle = () => {
-    setShuffledCards([...shuffledCards].sort(() => Math.random() - 0.5));
+    setShuffledCards(shuffle(shuffledCards));
     setCurrent(0);
     setIsFlipped(false);
   };
